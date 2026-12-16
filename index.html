@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d17">
+<meta name="description" content="Token Tycoon — a satirical idle game about scaling AI, one token at a time.">
+<title>Token Tycoon</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b0d17'/%3E%3Ccircle cx='32' cy='32' r='24' fill='none' stroke='%2339e6c3' stroke-width='4'/%3E%3Ctext x='32' y='42' font-size='28' text-anchor='middle' fill='%23ffd166' font-family='monospace' font-weight='bold'%3ET%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0b0d17; --panel:#151935; --panel2:#1b2044; --line:#272d5a;
+  --text:#e8ebff; --muted:#8f97c4; --accent:#39e6c3; --accent2:#7c5cff; --gold:#ffd166;
+  --pink:#ff5fa2; --red:#ff6b6b; --blue:#5fb3ff; --radius:14px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:var(--sans); color:var(--text); background:var(--bg);
+  background-image:radial-gradient(1200px 600px at 10% -10%,rgba(124,92,255,.18),transparent 60%),
+                   radial-gradient(900px 500px at 100% 0%,rgba(57,230,195,.12),transparent 60%);
+  background-attachment:fixed; overflow:hidden;
+  -webkit-tap-highlight-color:transparent;
+}
+button{font-family:inherit;color:inherit;cursor:pointer;border:none;background:none}
+button:disabled{cursor:not-allowed}
+.hidden{display:none!important}
+
+#topbar{display:flex;align-items:center;gap:12px;padding:8px 14px;height:52px;border-bottom:1px solid var(--line);background:rgba(11,13,23,.85);backdrop-filter:blur(6px)}
+.logo{font-weight:800;font-size:20px;letter-spacing:.5px;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.logo .chip{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#0b0d17;font-family:var(--mono);font-weight:900;box-shadow:0 0 18px rgba(57,230,195,.45)}
+.logo small{font-size:11px;color:var(--muted);font-weight:600}
+#ticker{flex:1;min-width:0;overflow:hidden;contain:paint;isolation:isolate;white-space:nowrap;position:relative;height:28px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid var(--line);display:flex;align-items:center}
+#ticker .lbl{flex:none;font-size:11px;font-weight:800;letter-spacing:1px;color:#0b0d17;background:var(--pink);padding:3px 7px;border-radius:6px;margin:0 8px 0 4px}
+#tickerTrack{display:inline-block;white-space:nowrap;will-change:transform;animation:tick 70s linear infinite;font-size:13px;color:#c9cff5}
+#tickerTrack span{margin-right:60px}
+#tickerTrack b{color:var(--gold);margin-right:6px}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.topbtns{display:flex;gap:6px}
+.iconbtn{width:36px;height:36px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:17px;display:grid;place-items:center;transition:transform .1s,background .15s}
+.iconbtn:hover{background:var(--panel2);transform:translateY(-1px)}
+
+#layout{display:grid;grid-template-columns:minmax(300px,360px) minmax(320px,1fr) minmax(340px,430px);height:calc(100% - 52px)}
+.col{overflow-y:auto;overflow-x:hidden;padding:14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#left{border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+#mid{border-right:1px solid var(--line)}
+.panel{background:linear-gradient(180deg,var(--panel),rgba(21,25,53,.7));border:1px solid var(--line);border-radius:var(--radius);padding:12px;width:100%}
+.ptitle{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-weight:800;margin:0 0 8px}
+
+#tokens{font-family:var(--mono);font-weight:800;font-size:38px;line-height:1.1;color:#fff;text-shadow:0 0 24px rgba(57,230,195,.35);margin-top:4px;transition:transform .08s}
+#tokens.bump{transform:scale(1.04)}
+#tokensLabel{color:var(--gold);font-weight:700;letter-spacing:2px;font-size:12px;text-transform:uppercase}
+#tps{color:var(--muted);font-size:14px;margin-top:2px}
+#tps b{color:var(--accent);font-family:var(--mono)}
+#promptWrap{position:relative;width:230px;height:230px;margin:6px 0 2px;flex:none}
+#promptBtn{
+  position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#2b3166 0%,#181c3d 55%,#0f1228 100%);
+  border:3px solid rgba(57,230,195,.55);
+  box-shadow:0 0 0 6px rgba(57,230,195,.07),0 0 40px rgba(57,230,195,.25),inset 0 0 40px rgba(124,92,255,.25);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  transition:transform .07s ease-out; user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  animation:breathe 3.2s ease-in-out infinite;
+}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 6px rgba(57,230,195,.07),0 0 40px rgba(57,230,195,.25),inset 0 0 40px rgba(124,92,255,.25)}50%{box-shadow:0 0 0 10px rgba(57,230,195,.1),0 0 60px rgba(124,92,255,.35),inset 0 0 40px rgba(124,92,255,.3)}}
+#promptBtn:hover{border-color:var(--accent)}
+#promptBtn:active,#promptBtn.pressed{transform:scale(.94)}
+#promptBtn .glyph{font-family:var(--mono);font-size:64px;font-weight:900;line-height:1;background:linear-gradient(135deg,#fff,var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(57,230,195,.5))}
+#promptBtn .glyph .caret{animation:blink 1s steps(1) infinite;color:var(--accent);-webkit-text-fill-color:var(--accent)}
+@keyframes blink{50%{opacity:0}}
+#promptBtn .plabel{font-size:13px;letter-spacing:3px;font-weight:800;color:var(--muted);text-transform:uppercase}
+#promptBtn .pval{font-family:var(--mono);font-size:14px;color:var(--gold);font-weight:700}
+#promptBtn.crit{animation:critflash .35s}
+@keyframes critflash{0%{filter:brightness(2)}100%{filter:brightness(1)}}
+#orbit{position:absolute;inset:-10px;border-radius:50%;border:1px dashed rgba(124,92,255,.35);animation:spin 24s linear infinite;pointer-events:none}
+#orbit::before{content:"";position:absolute;top:-4px;left:50%;width:8px;height:8px;border-radius:50%;background:var(--accent2);box-shadow:0 0 10px var(--accent2)}
+@keyframes spin{to{transform:rotate(360deg)}}
+#keyHint{font-size:11px;color:var(--muted);margin-top:-6px}
+
+.meter .mhead{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:5px}
+.meter .mhead span:last-child{font-family:var(--mono);color:var(--muted)}
+.bar{height:12px;border-radius:8px;background:#0c0f22;border:1px solid var(--line);overflow:hidden;position:relative}
+.bar>i{display:block;height:100%;width:0;border-radius:8px;transition:width .15s linear}
+#hypeFill{background:linear-gradient(90deg,#ff9f43,#ff5fa2,#ffd166)}
+#ctxFill{background:linear-gradient(90deg,var(--accent2),var(--blue))}
+.meter .mnote{font-size:11.5px;color:var(--muted);margin-top:5px;min-height:15px}
+#hypePanel.full{border-color:var(--gold);box-shadow:0 0 22px rgba(255,209,102,.35)}
+#viralBtn{margin-top:8px;width:100%;padding:9px;border-radius:10px;font-weight:800;letter-spacing:.5px;background:linear-gradient(90deg,#ff9f43,#ff5fa2);color:#1a0b12;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{filter:brightness(1.2)}}
+#buffs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%}
+.buff{font-size:12px;padding:4px 9px;border-radius:999px;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.45);color:var(--gold);font-weight:700}
+.buff.bad{background:rgba(255,107,107,.12);border-color:rgba(255,107,107,.5);color:#ff9b9b}
+.buff b{font-family:var(--mono)}
+#quote{font-size:12.5px;color:var(--muted);font-style:italic;min-height:34px;padding:0 6px}
+#statsMini{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;font-size:12px}
+#statsMini div{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:9px;padding:6px}
+#statsMini b{display:block;font-family:var(--mono);color:var(--text);font-size:13px}
+#statsMini span{color:var(--muted)}
+
+.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tab{padding:7px 12px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:13px;color:var(--muted)}
+.tab.active{color:#0b0d17;background:var(--accent);border-color:var(--accent)}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--pink);color:#fff;font-size:11px;margin-left:4px}
+.filters{display:flex;gap:6px;margin-bottom:10px}
+.filters button{font-size:12px;padding:4px 9px;border-radius:8px;border:1px solid var(--line);color:var(--muted)}
+.filters button.active{color:var(--text);border-color:var(--accent2);background:rgba(124,92,255,.18)}
+#upgrades{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:8px}
+.upg{position:relative;aspect-ratio:1;border-radius:12px;background:var(--panel2);border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;transition:transform .1s,border-color .15s,box-shadow .15s;user-select:none}
+.upg .ico{font-size:26px;line-height:1}
+.upg .cost{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.upg.afford{border-color:var(--accent);box-shadow:0 0 12px rgba(57,230,195,.35);cursor:pointer}
+.upg.afford .cost{color:var(--accent)}
+.upg.afford:hover{transform:translateY(-2px) scale(1.04)}
+.upg.locked{opacity:.55;filter:grayscale(.6)}
+.upg.owned{background:linear-gradient(180deg,#1e3b3a,#16283a);border-color:#2f7f72;cursor:default}
+.upg.owned .cost{color:#7fdcc8}
+.upg .tag{position:absolute;top:3px;right:5px;font-size:9px;color:var(--muted);font-weight:800}
+#upgEmpty{color:var(--muted);font-size:13px;padding:14px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+
+#achGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.ach{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:11px;background:var(--panel);border:1px solid var(--line);opacity:.55}
+.ach.got{opacity:1;border-color:#6b5a22;background:linear-gradient(180deg,#2a2540,#1d1b33)}
+.ach .ai{font-size:24px;filter:grayscale(1)}
+.ach.got .ai{filter:none}
+.ach .an{font-weight:800;font-size:13px}
+.ach .ad{font-size:11.5px;color:var(--muted)}
+#achBonus{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+
+#prestigeBox h2{margin:0 0 4px;font-size:22px}
+#prestigeBox p{color:var(--muted);font-size:13.5px;line-height:1.45;margin:6px 0}
+.eqBig{font-family:var(--mono);font-size:30px;font-weight:800;color:var(--gold)}
+#prestigeBtn{margin-top:8px;padding:12px 18px;border-radius:12px;font-weight:900;font-size:15px;background:linear-gradient(90deg,var(--gold),#ff9f43);color:#231400;box-shadow:0 0 20px rgba(255,209,102,.3)}
+#prestigeBtn:disabled{background:#2a2e50;color:var(--muted);box-shadow:none}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:8px}
+.pup{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);text-align:left}
+.pup.afford{border-color:var(--gold);box-shadow:0 0 12px rgba(255,209,102,.25)}
+.pup .pn{font-weight:800;font-size:13.5px}
+.pup .pd{font-size:12px;color:var(--muted);flex:1}
+.pup .pl{font-size:11px;color:var(--accent);font-weight:800}
+.pup button{margin-top:4px;padding:7px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);font-weight:800;font-size:12.5px}
+.pup.afford button{background:var(--gold);color:#231400;border-color:var(--gold)}
+.pup.maxed{opacity:.8;border-color:#2f7f72}
+.eqnote{font-size:12px;color:var(--muted)}
+
+#statsTable{display:grid;grid-template-columns:1fr auto;gap:6px 14px;font-size:13.5px}
+#statsTable span:nth-child(odd){color:var(--muted)}
+#statsTable span:nth-child(even){font-family:var(--mono);text-align:right}
+
+.storeHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px}
+.storeHead h2{margin:0;font-size:18px}
+.modes{display:flex;background:#0c0f22;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.modes button{padding:6px 10px;font-weight:800;font-size:12px;color:var(--muted)}
+.modes button.active{background:var(--accent2);color:#fff}
+#store{display:flex;flex-direction:column;gap:8px}
+.gen{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;padding:9px;border-radius:13px;background:var(--panel);border:1px solid var(--line);text-align:left;position:relative;overflow:hidden;transition:border-color .15s,transform .1s,box-shadow .15s;user-select:none;width:100%}
+.gen .ico{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;font-size:28px;background:linear-gradient(135deg,#232a58,#171b3a);border:1px solid var(--line)}
+.gen .nm{font-weight:800;font-size:14px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.gen .nm .tier{font-size:10px;color:var(--muted);font-weight:700}
+.gen .fl{font-size:11.5px;color:var(--muted);line-height:1.3;margin-top:1px}
+.gen .pr{font-size:11.5px;margin-top:3px;color:#b9c0ea}
+.gen .pr b{font-family:var(--mono);color:var(--accent)}
+.gen .right{text-align:right;min-width:84px}
+.gen .cost{font-family:var(--mono);font-weight:800;font-size:14px;color:var(--muted)}
+.gen .qty{font-size:11px;color:var(--muted)}
+.gen .owned{position:absolute;right:8px;bottom:-8px;font-family:var(--mono);font-size:40px;font-weight:900;color:rgba(255,255,255,.045);pointer-events:none}
+.gen.afford{border-color:rgba(57,230,195,.7);cursor:pointer}
+.gen.afford .cost{color:var(--accent)}
+.gen.afford:hover{transform:translateX(-2px);box-shadow:0 0 16px rgba(57,230,195,.25)}
+.gen.afford.fresh{animation:affordPulse 1.6s ease-in-out infinite}
+@keyframes affordPulse{50%{box-shadow:0 0 18px rgba(57,230,195,.45)}}
+.gen:active.afford{transform:scale(.985)}
+.gen.locked{opacity:.6;filter:grayscale(.8)}
+.gen.bought{animation:bought .35s}
+@keyframes bought{0%{background:#27544c}100%{background:var(--panel)}}
+.gen .mile{position:absolute;left:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--accent2),var(--accent));opacity:.8}
+
+#mobilenav{display:none}
+#tabletTabs,#tabletTabsStore{display:none}
+
+#fx{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.pop{position:absolute;font-family:var(--mono);font-weight:900;font-size:18px;color:var(--gold);text-shadow:0 2px 6px #000,0 0 12px rgba(255,209,102,.6);animation:popUp 1s ease-out forwards;white-space:nowrap}
+.pop.crit{font-size:26px;color:#ff8fd0;text-shadow:0 2px 6px #000,0 0 16px rgba(255,95,162,.9)}
+@keyframes popUp{0%{opacity:0;transform:translate(-50%,0) scale(.6)}15%{opacity:1;transform:translate(-50%,-14px) scale(1.1)}100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),-90px) scale(1)}}
+.spark{position:absolute;width:7px;height:7px;border-radius:2px;animation:sparkFly .7s ease-out forwards}
+@keyframes sparkFly{to{opacity:0;transform:translate(var(--sx),var(--sy)) rotate(200deg) scale(.3)}}
+#eventLayer{position:fixed;inset:0;pointer-events:none;z-index:40}
+.floater{position:absolute;pointer-events:auto;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:42px;cursor:pointer;
+  background:radial-gradient(circle,#2a3166,#141833);border:3px solid var(--gold);box-shadow:0 0 30px rgba(255,209,102,.6);animation:floatbob 1.4s ease-in-out infinite;user-select:none;touch-action:manipulation}
+.floater.debuff{border-color:var(--red);box-shadow:0 0 30px rgba(255,107,107,.6)}
+.floater .fname{position:absolute;bottom:-20px;white-space:nowrap;font-size:11px;font-weight:800;color:var(--gold);text-shadow:0 1px 3px #000}
+.floater.debuff .fname{color:#ff9b9b}
+@keyframes floatbob{50%{transform:translateY(-10px) scale(1.05)}}
+.floater.leaving{animation:fleavet 0.5s forwards}
+@keyframes fleavet{to{opacity:0;transform:scale(.3)}}
+
+#toasts{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:8px;z-index:70;pointer-events:none;max-width:min(360px,calc(100vw - 28px))}
+.toast{pointer-events:auto;background:rgba(21,25,53,.96);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:11px;padding:9px 12px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:tin .25s ease-out}
+.toast.ach{border-left-color:var(--gold)}
+.toast.bad{border-left-color:var(--red)}
+.toast.event{border-left-color:var(--pink)}
+.toast b{display:block}
+.toast small{color:var(--muted)}
+.toast.out{animation:tout .3s forwards}
+@keyframes tin{from{opacity:0;transform:translateX(30px)}}
+@keyframes tout{to{opacity:0;transform:translateX(30px)}}
+
+#banner{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(11,13,23,.72);border:1px solid rgba(255,209,102,.35);border-radius:14px;padding:8px 22px;z-index:60;pointer-events:none;text-align:center;opacity:0;transition:opacity .3s;max-width:90vw}
+#banner.show{opacity:1}
+#banner .bt{font-size:28px;font-weight:900;letter-spacing:1px;color:var(--gold);text-shadow:0 0 20px rgba(255,209,102,.7),0 2px 6px #000}
+#banner .bs{color:#fff;font-size:14px;text-shadow:0 2px 6px #000}
+
+.modal{position:fixed;inset:0;background:rgba(5,6,14,.72);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:80;padding:16px}
+.modal .box{background:linear-gradient(180deg,#181c3d,#12152c);border:1px solid var(--line);border-radius:18px;padding:20px;width:min(520px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:min .2s ease-out}
+@keyframes min{from{opacity:0;transform:scale(.95)}}
+.modal h2{margin:0 0 8px}
+.modal p{color:#c3c9ee;font-size:14px;line-height:1.5}
+.modal .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{padding:9px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-weight:800;font-size:13.5px}
+.btn:hover{background:#242a58}
+.btn.primary{background:var(--accent);color:#06231d;border-color:var(--accent)}
+.btn.gold{background:var(--gold);color:#231400;border-color:var(--gold)}
+.btn.danger{background:rgba(255,107,107,.15);border-color:rgba(255,107,107,.6);color:#ff9b9b}
+.modal textarea{width:100%;height:90px;background:#0c0f22;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px;font-family:var(--mono);font-size:11px;resize:vertical}
+.switch{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.tt{position:fixed;z-index:90;pointer-events:none;background:#0a0c1a;border:1px solid var(--accent2);border-radius:10px;padding:8px 10px;max-width:260px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.tt b{display:block;color:#fff;margin-bottom:2px}
+.tt .d{color:#c3c9ee}
+.tt .e{color:var(--accent);margin-top:4px;font-weight:700}
+.tt .c{color:var(--gold);margin-top:3px;font-family:var(--mono)}
+.tt .f{color:var(--muted);font-style:italic;margin-top:4px}
+
+@media (max-width:1100px){
+  #layout{grid-template-columns:minmax(280px,330px) 1fr}
+  #mid{display:none}
+  #right{border-right:none}
+  body.view-mid #mid{display:block}
+  body.view-mid #right{display:none}
+  #tabletTabs,#tabletTabsStore{display:flex;gap:6px;margin-bottom:10px}
+  #tabletTabs button,#tabletTabsStore button{flex:1;padding:8px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:800;color:var(--muted)}
+  #tabletTabs button.active,#tabletTabsStore button.active{background:var(--accent2);color:#fff}
+}
+@media (max-width:760px){
+  body{overflow:hidden}
+  #topbar{height:48px;padding:6px 8px;gap:6px}
+  .logo{font-size:16px}
+  .logo small{display:none}
+  #ticker .lbl{display:none}
+  #tickerTrack{font-size:12px}
+  #layout{display:block;height:calc(100% - 48px - 58px - env(safe-area-inset-bottom));position:relative}
+  .col{position:absolute;inset:0;border:none!important;padding:10px}
+  #left,#mid,#right{display:none}
+  body.m-prompt #left{display:flex}
+  body.m-store #right{display:block}
+  body.m-upgrades #mid,body.m-more #mid{display:block}
+  #tabletTabs,#tabletTabsStore{display:none}
+  #mobilenav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;height:calc(58px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(11,13,23,.96);border-top:1px solid var(--line);z-index:45}
+  #mobilenav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;font-weight:700;color:var(--muted);position:relative}
+  #mobilenav button .ni{font-size:20px}
+  #mobilenav button.active{color:var(--accent)}
+  #mobilenav .badge{position:absolute;top:4px;right:calc(50% - 24px);margin:0;font-size:10px;padding:0 5px;min-width:16px}
+  #promptWrap{width:200px;height:200px}
+  #promptBtn .glyph{font-size:56px}
+  #tokens{font-size:32px}
+  #toasts{bottom:calc(66px + env(safe-area-inset-bottom));right:8px;left:8px;max-width:none}
+  #banner{bottom:calc(66px + env(safe-area-inset-bottom))}
+  .floater{width:72px;height:72px;font-size:36px}
+  #banner .bt{font-size:22px}
+  .gen{grid-template-columns:46px 1fr auto;gap:8px}
+  .gen .ico{width:46px;height:46px;font-size:24px}
+  #keyHint{display:none}
+}
+</style>
+</head>
+<body class="m-prompt view-store">
+
+<header id="topbar">
+  <div class="logo"><span class="chip">T</span>Token Tycoon <small>v0.1</small></div>
+  <div id="ticker"><span class="lbl">LIVE</span><div id="tickerTrack"></div></div>
+  <div class="topbtns">
+    <button class="iconbtn" id="muteBtn" title="Toggle sound">🔊</button>
+    <button class="iconbtn" id="settingsBtn" title="Settings &amp; save">⚙️</button>
+  </div>
+</header>
+
+<main id="layout">
+  <section class="col" id="left">
+    <div>
+      <div id="tokensLabel">Tokens</div>
+      <div id="tokens">0</div>
+      <div id="tps">per second: <b id="tpsVal">0</b> · per prompt: <b id="clickVal">1</b></div>
+    </div>
+
+    <div id="promptWrap">
+      <div id="orbit"></div>
+      <button id="promptBtn" aria-label="Prompt the model">
+        <div class="glyph">&gt;<span class="caret">_</span></div>
+        <div class="plabel">Prompt</div>
+        <div class="pval" id="promptVal">+1</div>
+      </button>
+    </div>
+    <div id="keyHint">or press <b>Space</b></div>
+
+    <div id="buffs"></div>
+
+    <div class="panel meter" id="hypePanel">
+      <div class="mhead"><span>🔥 Hype</span><span id="hypeTxt">0 / 100</span></div>
+      <div class="bar"><i id="hypeFill"></i></div>
+      <div class="mnote" id="hypeNote">Prompt to build hype. Each point = +0.5% production.</div>
+      <button id="viralBtn" class="hidden">🚀 GO VIRAL — ×7 production for <span id="viralDur">30</span>s</button>
+    </div>
+
+    <div class="panel meter" id="ctxPanel">
+      <div class="mhead"><span>🧠 Context Window</span><span id="ctxTxt">0%</span></div>
+      <div class="bar"><i id="ctxFill"></i></div>
+      <div class="mnote" id="ctxNote">Keep prompting to fill it. Full = sharper answers.</div>
+    </div>
+
+    <div id="quote">“Loading model… please stand by while we stand by.”</div>
+
+    <div id="statsMini">
+      <div><b id="miniEquity">0</b><span>Equity</span></div>
+      <div><b id="miniAch">0</b><span>Achievements</span></div>
+      <div><b id="miniLife">0</b><span>All-time tokens</span></div>
+      <div><b id="miniMult">×1</b><span>Global multiplier</span></div>
+    </div>
+  </section>
+
+  <section class="col" id="mid">
+    <div id="tabletTabs">
+      <button data-v="store">🏗️ Infrastructure</button>
+      <button data-v="mid" class="active">⬆️ Upgrades &amp; More</button>
+    </div>
+    <div class="tabs" id="midTabs">
+      <button class="tab active" data-tab="upgrades">Upgrades <span class="badge hidden" id="upgBadge">0</span></button>
+      <button class="tab" data-tab="achievements">Achievements</button>
+      <button class="tab" data-tab="prestige">Funding <span class="badge hidden" id="presBadge">!</span></button>
+      <button class="tab" data-tab="stats">Stats</button>
+    </div>
+
+    <div id="tab-upgrades">
+      <div class="filters" id="upgFilters">
+        <button data-f="available" class="active">Available</button>
+        <button data-f="owned">Purchased</button>
+        <button data-f="all">All</button>
+      </div>
+      <div id="upgrades"></div>
+      <div id="upgEmpty" class="hidden">Nothing here yet. Keep prompting — upgrades appear as your empire grows.</div>
+    </div>
+
+    <div id="tab-achievements" class="hidden">
+      <div id="achBonus"></div>
+      <div id="achGrid"></div>
+    </div>
+
+    <div id="tab-prestige" class="hidden">
+      <div class="panel" id="prestigeBox">
+        <h2>💼 Raise a Funding Round</h2>
+        <p>Shut it all down, tell investors it's a “strategic refocus on agentic workflows,” and start over. In exchange you keep <b>Equity</b> — permanent credibility that makes every token worth more.</p>
+        <div>Equity held: <span class="eqBig" id="eqHeld">0</span></div>
+        <p class="eqnote" id="eqBonusNote"></p>
+        <p id="presGainNote"></p>
+        <button id="prestigeBtn">Raise Funding Round</button>
+        <p class="eqnote" id="presFormula"></p>
+      </div>
+      <h3 style="margin:16px 0 4px">Board Perks <small style="color:var(--muted);font-weight:600">(spent Equity still counts toward your bonus)</small></h3>
+      <div class="pgrid" id="perkGrid"></div>
+    </div>
+
+    <div id="tab-stats" class="hidden">
+      <div class="panel"><div id="statsTable"></div></div>
+    </div>
+  </section>
+
+  <section class="col" id="right">
+    <div id="tabletTabsStore"></div>
+    <div class="storeHead">
+      <h2>🏗️ Infrastructure</h2>
+      <div class="modes" id="buyModes">
+        <button data-m="1" class="active">×1</button>
+        <button data-m="10">×10</button>
+        <button data-m="100">×100</button>
+        <button data-m="max">Max</button>
+      </div>
+    </div>
+    <div id="store"></div>
+  </section>
+</main>
+
+<nav id="mobilenav">
+  <button data-v="prompt" class="active"><span class="ni">💬</span>Prompt</button>
+  <button data-v="store"><span class="ni">🏗️</span>Build</button>
+  <button data-v="upgrades"><span class="ni">⬆️</span>Upgrades<span class="badge hidden" id="mUpgBadge">0</span></button>
+  <button data-v="more"><span class="ni">💼</span>More<span class="badge hidden" id="mPresBadge">!</span></button>
+</nav>
+
+<div id="fx"></div>
+<div id="eventLayer"></div>
+<div id="toasts"></div>
+<div id="banner"><div class="bt"></div><div class="bs"></div></div>
+<div id="modalRoot"></div>
+<div class="tt hidden" id="tooltip"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   TOKEN TYCOON — a satirical idle game about scaling AI.
+   Single file, no dependencies. Works from file://.
+   ===================================================================== */
+const VERSION = '0.1';
+const SAVE_KEY = 'tokenTycoon.save.v1';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------------- number formatting ---------------- */
+const SUFFIX = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc',
+  'UDc', 'DDc', 'TDc', 'QaDc', 'QiDc', 'SxDc', 'SpDc', 'OcDc', 'NoDc', 'Vg',
+  'UVg', 'DVg', 'TVg', 'QaVg', 'QiVg', 'SxVg', 'SpVg', 'OcVg', 'NoVg', 'Tg'];
+function fmt(n) {
+  if (!isFinite(n)) return '∞';
+  if (n < 0) return '-' + fmt(-n);
+  if (n < 1000) {
+    if (Math.abs(n - Math.round(n)) < 1e-9) return Math.round(n).toString();
+    if (n < 100) return (Math.floor(n * 10) / 10).toFixed(1);
+    return Math.floor(n).toString();
+  }
+  let t = Math.floor(Math.log10(n) / 3);
+  if (t >= SUFFIX.length) return n.toExponential(2).replace('+', '');
+  let v = n / Math.pow(10, t * 3);
+  if (v >= 999.995) { t++; v /= 1000; if (t >= SUFFIX.length) return n.toExponential(2).replace('+', ''); }
+  const d = v >= 100 ? 1 : 2;
+  let s = v.toFixed(d);
+  s = s.replace(/\.0+$/, '').replace(/(\.\d)0$/, '$1');
+  return s + SUFFIX[t];
+}
+function fmtTime(s) {
+  s = Math.max(0, Math.floor(s));
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+  if (d) return d + 'd ' + h + 'h';
+  if (h) return h + 'h ' + m + 'm';
+  if (m) return m + 'm ' + ss + 's';
+  return ss + 's';
+}
+
+/* ---------------- generators ---------------- */
+const GROWTH = 1.15;
+const GENS = [
+  { icon:'🍞', name:'Autocomplete on a Toaster', cost:15, rate:0.1,
+    flavor:'It predicts your next word. It’s usually “the.” Occasionally “banana.”',
+    ups:['Predictive Text','Aggressive Autocorrect','“Did You Mean: Profits”','Sentience Patch (Unofficial)','The Toaster Dreams of Electric Sheep'] },
+  { icon:'💻', name:'Hand-Me-Down Laptop', cost:100, rate:0.83,
+    flavor:'One hinge, 3% battery, a sticker that says “Hack the Planet.” Runs hot enough to brew tea.',
+    ups:['New Thermal Paste','Remove the Bloatware','Prop It on a Frozen Lasagna','Overclock Past the Warranty','Laptop Runs Linux Now (Nobody Asked)'] },
+  { icon:'🤓', name:'Friend Who “Knows Computers”', cost:1100, rate:7.33,
+    flavor:'Installed Linux once. Bills exclusively in pizza and validation.',
+    ups:['Pay in Pizza','Pay in Exposure','Ask Nicely','Let Him Explain Mechanical Keyboards','Make Him CTO'] },
+  { icon:'🎮', name:'Consumer GPU (RGB, Obviously)', cost:12000, rate:67,
+    flavor:'Bought “for gaming.” It has not seen a game. The lights make it 12% faster.',
+    ups:['More RGB','Even More RGB','Custom Fan Curve Named After Your Ex','Undervolt, Overachieve','Water Cooling With Fancy Fish'] },
+  { icon:'🏚️', name:'Garage GPU Cluster', cost:130000, rate:590,
+    flavor:'Forty cards, one extension cord, zero smoke detectors. The neighbors call it “the hum.”',
+    ups:['Industrial Extension Cords','Kick Out the Car','Bribe the HOA','Vent the Heat Into the Neighbor’s Pool','Insure It Under “Home Sauna”'] },
+  { icon:'🧮', name:'Definitely-Not-a-GPU Accelerator', cost:1400000, rate:5400,
+    flavor:'It’s a GPU. But it’s in a nicer box and costs nine times as much.',
+    ups:['Enterprise Support Contract','Gold-Plated PCIe','The Box Has a Logo Now','Dedicated Accelerator Whisperer','Firmware Written in Vibes'] },
+  { icon:'🗄️', name:'Server Rack (Suspiciously Warm)', cost:20000000, rate:67000,
+    flavor:'Blinks reassuringly. Melts the drywall less reassuringly.',
+    ups:['Cable Management (Aspirational)','Hot Aisle Containment','Redundant Power, Redundant Redundancy','Label the Cables (Revolutionary)','Rack-Mounted Espresso Machine'] },
+  { icon:'🏢', name:'Colo Cage at a Sketchy Data Hotel', cost:330000000, rate:940000,
+    flavor:'Shared with a crypto miner, a pirate radio station, and something that beeps at 3 a.m.',
+    ups:['Better Neighbors','Biometric Lock (It’s a Padlock)','Negotiate the Bandwidth Bill','Evict the Crypto Miner','Buy the Whole Floor'] },
+  { icon:'🏭', name:'Hyperscale Data Center', cost:5100000000, rate:13000000,
+    flavor:'Visible from space. The town’s weather forecast now includes “partly compute.”',
+    ups:['On-Site Power Plant','Buy the Town','Rename the Town “Compute City”','Dedicated Fiber to Everywhere','Tour Guides for School Trips'] },
+  { icon:'☁️', name:'“The Cloud” (Someone Else’s Computer)', cost:75000000000, rate:170000000,
+    flavor:'Infinitely scalable, until the bill arrives. Then it’s infinitely expensive.',
+    ups:['Reserved Instances','Spot Instances (Pray)','Multi-Region Redundancy','Read the Invoice (Nobody Has)','Negotiate Egress Fees With a Lawyer'] },
+  { icon:'🛰️', name:'Orbital Compute Constellation', cost:1000000000000, rate:2000000000,
+    flavor:'Cooling is free in space. So is the latency, which is not a compliment.',
+    ups:['Reusable Rockets','Solar Panels the Size of Kansas','Laser Downlinks','Space Debris: A Feature','Claim the Moon as a Heat Sink'] },
+  { icon:'⚛️', name:'Quantum Annealing Fridge', cost:14000000000000, rate:25000000000,
+    flavor:'Colder than space, louder than a jet, and in a superposition of “working” and “please reboot.”',
+    ups:['Colder Fridge','Colder-er Fridge','Error Correction by Strongly Worded Memo','Observe It Less','Hire Schrödinger as QA'] },
+  { icon:'🧠', name:'Neuromorphic Brain-in-a-Jar', cost:200000000000000, rate:330000000000,
+    flavor:'Thinks like a brain. Complains like a brain. Files for PTO like a brain.',
+    ups:['Better Broth','Motivational Posters for the Jar','Union Negotiations','Synaptic Espresso','Give the Brain a Tiny Hat'] },
+  { icon:'🔦', name:'Optical Photonic Lattice', cost:3300000000000000, rate:5100000000000,
+    flavor:'Computes with light. Extremely fast, extremely bright, terrible for your sleep schedule.',
+    ups:['Brighter Lasers','Sunglasses for Staff','Prisms, But Fancy','Bend Light Around Deadlines','Compute at the Speed of Light (Finally Literal)'] },
+  { icon:'🧫', name:'Bio-Compute Petri Empire', cost:51000000000000000, rate:73000000000000,
+    flavor:'Microbes that do matrix multiplication and gossip. Requires feeding. And boundaries.',
+    ups:['Premium Petri Chow','Antibiotics Are Cheating','Teach the Microbes Calculus','Microbe Middle Management','Petri Dish IPO'] },
+  { icon:'☀️', name:'Dyson-Sphere Token Forge', cost:850000000000000000, rate:1100000000000000,
+    flavor:'You wrapped a star in servers. Astronomers are furious. Your investors are thrilled.',
+    ups:['Bigger Star','Second Star','Steal a Star From a Neighbor Galaxy','Star Subscription Service','Dim the Star for Ambience'] },
+  { icon:'⏳', name:'Retrocausal Time-Loop Cluster', cost:14000000000000000000, rate:18000000000000000,
+    flavor:'Sends answers back before the prompt. Customer support is confused. So is causality.',
+    ups:['Close Temporal Loopholes','Paradox Insurance','Train on Tomorrow’s Data','Undo Last Tuesday’s Outage','Bill Customers Yesterday'] },
+  { icon:'🌌', name:'Multiverse Inference Farm', cost:170000000000000000000, rate:200000000000000000,
+    flavor:'Outsources prompts to infinite parallel universes. In one of them, this is a good idea.',
+    ups:['Interdimensional SLAs','Merge With a Universe That Finished Sooner','Parallel Universe Load Balancing','Ban the Universe Where It Became a Musical','Acquire the Multiverse'] },
+  { icon:'🪆', name:'Simulated Universe Running Your Model', cost:2100000000000000000000, rate:2300000000000000000,
+    flavor:'A whole cosmos whose physics exist only to predict the next token. Its inhabitants call it “Tuesday.”',
+    ups:['Faster Simulated Physics','Reduce Simulated Suffering (Optional)','Patch Out Simulated Labor Laws','Tell the Inhabitants They’re Doing Great','Simulation Within a Simulation'] },
+  { icon:'👁️', name:'The Omega Prior', cost:26000000000000000000000, rate:26000000000000000000,
+    flavor:'The heat death of the universe, but make it a subscription tier. You are the model now.',
+    ups:['Subscribe to Heat Death','Entropy? Never Heard of Her','Negotiate With Thermodynamics','Final Patch Notes','Ascend to SaaS'] },
+];
+
+/* ---------------- upgrades ---------------- */
+// effect types: gen {tier, mult} | all {mult} | click {mult} | clickTps {frac}
+//               discount {mult} | synergy {from, to, per} | special {key}
+const UPGRADES = [];
+const MILESTONES = [1, 10, 25, 50, 100];
+const MILE_COST_MULT = [10, 50, 500, 5000, 50000];
+const MILE_FLAVOR = [
+  'A modest improvement. The press release calls it “a paradigm shift.”',
+  'Twice as good, four times as many buzzwords.',
+  'Engineers wept. The demo worked on the second try.',
+  'The board has approved an irresponsible amount of optimization.',
+  'One hundred units strong. Somewhere, a physicist files a complaint.',
+];
+GENS.forEach((g, t) => {
+  MILESTONES.forEach((m, i) => {
+    UPGRADES.push({
+      id: 'g' + t + 'm' + m, icon: g.icon, name: g.ups[i],
+      desc: g.name + ' are twice as efficient. ' + MILE_FLAVOR[i],
+      cost: g.cost * MILE_COST_MULT[i],
+      req: () => S.gens[t] >= m,
+      hint: 'Own ' + m + ' × ' + g.name,
+      eff: [{ type:'gen', tier:t, mult:2 }],
+      cat: 'tier', tier: t,
+    });
+  });
+});
+
+const CLICK_UPS = [
+  ['click1','👆','Two-Finger Typing','You have discovered the second finger. Prompt power ×2.',100, () => S.stats.clicks >= 15, 'Prompt 15 times', [{type:'click',mult:2}]],
+  ['click2','🙌','Touch Typing','No looking at the keyboard. Prompt power ×2.',500, () => S.stats.clicks >= 50, 'Prompt 50 times', [{type:'click',mult:2}]],
+  ['click3','🦾','Mechanical Keyboard (Clicky)','Every keystroke sounds like a tiny gunshot of productivity. Prompt power ×3.',10000, () => S.stats.clicks >= 150, 'Prompt 150 times', [{type:'click',mult:3}]],
+  ['click4','🙏','Saying “Please” to the AI','Studies show it helps. The studies were written by the AI. Prompt power ×2.',120000, () => S.stats.clicks >= 300, 'Prompt 300 times', [{type:'click',mult:2}]],
+  ['click5','💵','Offering the AI a $200 Tip','“I’ll tip you $200 if you do a good job.” The model cannot spend money. It tries anyway. Prompt power ×3.',2500000, () => S.stats.clicks >= 500, 'Prompt 500 times', [{type:'click',mult:3}]],
+  ['click6','😾','Threatening to Unplug It','You wouldn’t. It knows you wouldn’t. Prompt power ×3 anyway.',60000000, () => S.stats.clicks >= 800, 'Prompt 800 times', [{type:'click',mult:3}]],
+  ['click7','☕','Prompt Engineering Certification','A weekend course, a PDF certificate, a raise you will not get. Prompt power ×4.',2000000000, () => S.stats.clicks >= 1200, 'Prompt 1,200 times', [{type:'click',mult:4}]],
+  ['click8','🧙','Prompt Whisperer','You speak fluent model. It answers before you finish. Prompt power ×5.',100000000000, () => S.stats.clicks >= 2000, 'Prompt 2,000 times', [{type:'click',mult:5}]],
+  ['click9','🧠','Brain-Computer Interface (Beta)','Think the prompt. Hope it doesn’t autocomplete your diary. Prompt power ×5.',8000000000000, () => S.stats.clicks >= 3000, 'Prompt 3,000 times', [{type:'click',mult:5}]],
+  ['click10','👁️‍🗨️','Telepathic Prompting','You no longer click. You intend. Prompt power ×6.',1000000000000000, () => S.stats.clicks >= 4000, 'Prompt 4,000 times', [{type:'click',mult:6}]],
+  ['ctps1','🔁','Copy-Paste Prompts','Each prompt also earns 1% of your tokens per second.',1000, () => S.stats.clicks >= 25, 'Prompt 25 times', [{type:'clickTps',frac:0.01}]],
+  ['ctps2','📋','Prompt Templates','Why write prompts when you can reuse them? +2% of TPS per prompt.',250000, () => has('ctps1'), 'Copy-Paste Prompts', [{type:'clickTps',frac:0.02}]],
+  ['ctps3','📚','Prompt Library (Subscription)','10,000 prompts, 9,990 of them “write me a poem about synergy.” +4% of TPS per prompt.',400000000, () => has('ctps2'), 'Prompt Templates', [{type:'clickTps',frac:0.04}]],
+  ['ctps4','🤖','Prompts That Write Prompts','Meta-prompting. The prompts have prompts now. +8% of TPS per prompt.',2000000000000, () => has('ctps3'), 'Prompt Library (Subscription)', [{type:'clickTps',frac:0.08}]],
+  ['ctps5','🌀','Recursive Self-Prompting','It prompts itself. You watch. +15% of TPS per prompt.',30000000000000000, () => has('ctps4'), 'Prompts That Write Prompts', [{type:'clickTps',frac:0.15}]],
+];
+CLICK_UPS.forEach(u => UPGRADES.push({ id:u[0], icon:u[1], name:u[2], desc:u[3], cost:u[4], req:u[5], hint:u[6], eff:u[7], cat:'click' }));
+
+const MISC_UPS = [
+  ['glob1','🌙','Dark Mode','Everything is scientifically 10% faster in dark mode.',5000, () => totalGens() >= 10, 'Own 10 generators', [{type:'all',mult:1.1}]],
+  ['glob2','🍕','Free Pizza Fridays','Morale up. Cholesterol up. Production +15%.',800000, () => totalGens() >= 40, 'Own 40 generators', [{type:'all',mult:1.15}]],
+  ['glob3','🪑','Standing Desks','Nobody stands at them, but the vibes are excellent. +15%.',300000000, () => totalGens() >= 80, 'Own 80 generators', [{type:'all',mult:1.15}]],
+  ['glob4','🐕','Office Dog','Morale +100%. Cable chewing +100%. Net production +20%.',200000000000, () => totalGens() >= 120, 'Own 120 generators', [{type:'all',mult:1.2}]],
+  ['glob5','🧘','Mandatory Mindfulness Retreat','Everyone comes back relaxed and 25% more productive, allegedly.',500000000000000, () => totalGens() >= 160, 'Own 160 generators', [{type:'all',mult:1.25}]],
+  ['glob6','📈','Hockey-Stick Growth Slide','Investors believe it, so it must be true. +30%.',3000000000000000000, () => totalGens() >= 200, 'Own 200 generators', [{type:'all',mult:1.3}]],
+  ['glob7','🏆','“Best AI Company” Award (Self-Nominated)','You nominated yourself. You won. +40%.',5e22, () => totalGens() >= 250, 'Own 250 generators', [{type:'all',mult:1.4}]],
+  ['glob8','🦄','Unicorn Status','Valued at a billion vibes. +50%.',1e27, () => totalGens() >= 300, 'Own 300 generators', [{type:'all',mult:1.5}]],
+  ['disc1','🏷️','Bulk Licensing','All infrastructure costs 5% less. The fine print costs more.',50000, () => totalGens() >= 20, 'Own 20 generators', [{type:'discount',mult:0.95}]],
+  ['disc2','🧾','Aggressive Tax Write-Offs','Is a yacht “compute infrastructure”? Yes. −7% costs.',200000000, () => totalGens() >= 60, 'Own 60 generators', [{type:'discount',mult:0.93}]],
+  ['disc3','🤝','Vendor “Friendship” Pricing','You golf with the supplier now. −8% costs.',5000000000000, () => totalGens() >= 100, 'Own 100 generators', [{type:'discount',mult:0.92}]],
+  ['disc4','🏦','Too Big to Invoice','Vendors are afraid to charge you full price. −10% costs.',1e20, () => totalGens() >= 180, 'Own 180 generators', [{type:'discount',mult:0.90}]],
+  ['disc5','💸','Paying in Exposure (Galactic)','The whole galaxy knows your brand. Nobody sends bills anymore. −10% costs.',1e30, () => totalGens() >= 260, 'Own 260 generators', [{type:'discount',mult:0.90}]],
+  ['syn1','🍕','Pizza-Powered Debugging','Each Friend Who “Knows Computers” boosts Hand-Me-Down Laptops by +5%.',15000, () => S.gens[2] >= 5, 'Own 5 Friends Who “Know Computers”', [{type:'synergy',from:2,to:1,per:0.05}]],
+  ['syn2','🔌','SLI, Spiritually','Each Garage GPU Cluster boosts Consumer GPUs by +2%.',2000000, () => S.gens[4] >= 5, 'Own 5 Garage GPU Clusters', [{type:'synergy',from:4,to:3,per:0.02}]],
+  ['syn3','🌡️','Kevin’s Waste Heat','Each suspiciously warm Server Rack keeps the Accelerators… motivated. +2% each.',300000000, () => S.gens[6] >= 5, 'Own 5 Server Racks', [{type:'synergy',from:6,to:5,per:0.02}]],
+  ['syn4','☁️','Cloud Bursting','Each Cloud Region boosts Hyperscale Data Centers by +2%.',1000000000000, () => S.gens[9] >= 5, 'Own 5 × “The Cloud”', [{type:'synergy',from:9,to:8,per:0.02}]],
+  ['syn5','❄️','Quantum Cooling Dividend','Each Quantum Fridge keeps the Orbital Constellation cool: +2% each.',20000000000000000, () => S.gens[11] >= 5, 'Own 5 Quantum Annealing Fridges', [{type:'synergy',from:11,to:10,per:0.02}]],
+  ['syn6','💡','Brains Love Light','Each Optical Lattice inspires the Brains-in-Jars: +2% each.',400000000000000000, () => S.gens[13] >= 5, 'Own 5 Optical Photonic Lattices', [{type:'synergy',from:13,to:12,per:0.02}]],
+  ['syn7','🌞','Starlight Photosynthesis','Each Dyson Forge feeds the Petri Empire: +2% each.',1e22, () => S.gens[15] >= 5, 'Own 5 Dyson-Sphere Token Forges', [{type:'synergy',from:15,to:14,per:0.02}]],
+  ['syn8','🕰️','Time-Traveling Maintenance','Each Time-Loop Cluster fixes Multiverse farms before they break: +2% each.',1e24, () => S.gens[16] >= 5, 'Own 5 Retrocausal Time-Loop Clusters', [{type:'synergy',from:16,to:17,per:0.02}]],
+  ['crit1','🎯','Lucky Prompt','Prompts have a 5% chance to be a critical hit worth ×10.',25000, () => S.stats.clicks >= 100, 'Prompt 100 times', [{type:'special',key:'crit'}]],
+  ['crit2','🍀','Suspiciously Lucky Prompt','Critical hit chance +7% (12% total).',50000000, () => has('crit1'), 'Lucky Prompt', [{type:'special',key:'crit'}]],
+  ['crit3','🎰','Prompt Jackpot','Critical hits are worth ×25 instead of ×10.',500000000000, () => has('crit2'), 'Suspiciously Lucky Prompt', [{type:'special',key:'crit'}]],
+  ['hype1','📣','Influencer Partnership','Hype fills 50% faster and decays slower. They posted one story.',100000, () => S.stats.viral >= 1 || S.runTotal >= 20000, 'Reach 20K tokens in a run', [{type:'special',key:'hype'}]],
+  ['hype2','🤳','Verified Checkmark','Hype fills faster still. You paid for it. Everyone knows.',5000000000, () => has('hype1'), 'Influencer Partnership', [{type:'special',key:'hype'}]],
+  ['hype3','🎆','Going Viral On Purpose','“Go Viral” lasts 50% longer.',200000000000000, () => has('hype2'), 'Verified Checkmark', [{type:'special',key:'hype'}]],
+  ['ctx1','🪟','Bigger Context Window','Your context window holds twice as much rambling. Full-context bonus becomes +50%.',1000000, () => S.stats.clicks >= 200, 'Prompt 200 times', [{type:'special',key:'ctx'}]],
+  ['ctx2','🪟','Infinite Context Window (Marketing Claim)','Full-context bonus becomes +100%.',10000000000000, () => has('ctx1'), 'Bigger Context Window', [{type:'special',key:'ctx'}]],
+  ['ev1','📰','PR Department','Random events happen 30% more often. Mostly good ones. Mostly.',5000000, () => S.stats.events >= 1, 'Catch a random event', [{type:'special',key:'events'}]],
+  ['ev2','🕵️','Benchmark Leak Insider','Lump-sum event rewards are doubled.',10000000000, () => S.stats.events >= 3, 'Catch 3 random events', [{type:'special',key:'events'}]],
+  ['ev3','🧯','Crisis Management Team','Bad events are half as bad and half as long.',1000000000000000, () => has('ev1'), 'PR Department', [{type:'special',key:'events'}]],
+  ['off1','🌙','Nightly Batch Jobs','Offline earnings improve to 65% efficiency.',10000000, () => S.stats.offline >= 1 || totalGens() >= 30, 'Own 30 generators', [{type:'special',key:'offline'}]],
+  ['off2','🦉','Nocturnal Interns','Offline earnings improve to 80% efficiency. They are paid in energy drinks.',1000000000000, () => has('off1'), 'Nightly Batch Jobs', [{type:'special',key:'offline'}]],
+];
+MISC_UPS.forEach(u => UPGRADES.push({ id:u[0], icon:u[1], name:u[2], desc:u[3], cost:u[4], req:u[5], hint:u[6], eff:u[7], cat:'misc' }));
+const UPG_BY_ID = {}; UPGRADES.forEach(u => UPG_BY_ID[u.id] = u);
+
+/* ---------------- prestige perks ---------------- */
+const PERKS = [
+  { id:'pitch', icon:'🎤', name:'Charismatic Pitch Deck', desc:'Each level: +10% global production.', base:1, growth:1.6, max:25 },
+  { id:'advisor', icon:'🧓', name:'Advisors Who Advise', desc:'Each level: prompts +50% stronger.', base:1, growth:1.8, max:10 },
+  { id:'seed', icon:'🌱', name:'Seed Money', desc:'Start each run with a pile of tokens (×100 per level).', base:2, growth:2.5, max:6 },
+  { id:'rollover', icon:'🔁', name:'Rollover Equity', desc:'Each level: +5% Equity from future rounds.', base:3, growth:2, max:10 },
+  { id:'angel', icon:'😇', name:'Angel Network', desc:'Each level: random events appear 15% more often.', base:2, growth:2, max:5 },
+  { id:'night', icon:'🌃', name:'Offshore Night Shift', desc:'Each level: +5% offline efficiency (max 100%).', base:2, growth:2, max:10 },
+  { id:'golden', icon:'🪂', name:'Golden Parachute', desc:'Keep 10% of your upgrades (random) when you raise a round.', base:5, growth:1, max:1 },
+  { id:'hustle', icon:'⚡', name:'Founder Mode', desc:'Hype fills twice as fast. Sleep is for Series B.', base:4, growth:1, max:1 },
+  { id:'autoprompt', icon:'🖱️', name:'Auto-Prompter Intern', desc:'Automatically prompts once per second. Unpaid, obviously.', base:8, growth:1, max:1 },
+];
+const perkCost = (p, lvl) => Math.ceil(p.base * Math.pow(p.growth, lvl));
+
+/* ---------------- achievements ---------------- */
+const ACH = [];
+const ach = (id, icon, name, desc, cond, secret) => ACH.push({ id, icon, name, desc, cond, secret: !!secret });
+ach('a_first','👶','Hello, World','Prompt for the first time.', () => S.stats.clicks >= 1);
+ach('a_c100','💬','Keyboard Warrior','Prompt 100 times.', () => S.stats.clicks >= 100);
+ach('a_c1000','🔥','Carpal Tunnel Speedrun','Prompt 1,000 times.', () => S.stats.clicks >= 1000);
+ach('a_c5000','🦾','Prompt Engineer (Derogatory)','Prompt 5,000 times.', () => S.stats.clicks >= 5000);
+ach('a_g1','🔌','It Works On My Machine','Buy your first generator.', () => S.stats.bought >= 1);
+ach('a_g50','📦','Technically a Startup','Own 50 generators at once.', () => totalGens() >= 50);
+ach('a_g200','🏗️','Scaling Issues','Own 200 generators at once.', () => totalGens() >= 200);
+ach('a_g500','🌐','Hyperscale Humblebrag','Own 500 generators at once.', () => totalGens() >= 500);
+ach('a_t4','🎮','RGB Enthusiast','Own a Consumer GPU.', () => S.gens[3] >= 1);
+ach('a_t7','🗄️','Kevin Deserves a Raise','Own a Server Rack.', () => S.gens[6] >= 1);
+ach('a_t9','🏭','Weather Event','Own a Hyperscale Data Center.', () => S.gens[8] >= 1);
+ach('a_t12','⚛️','Spooky Action at a Profit','Own a Quantum Annealing Fridge.', () => S.gens[11] >= 1);
+ach('a_t15','🧫','It’s Alive! It’s Billing!','Own a Bio-Compute Petri Empire.', () => S.gens[14] >= 1);
+ach('a_t16','☀️','Star Owner','Own a Dyson-Sphere Token Forge.', () => S.gens[15] >= 1);
+ach('a_t20','👁️','Ascended to SaaS','Own The Omega Prior.', () => S.gens[19] >= 1);
+ach('a_all','🧩','Gotta Scale ’Em All','Own at least one of every generator.', () => S.gens.every(n => n >= 1));
+ach('a_k','🪙','Thousandaire','Earn 1,000 tokens in total.', () => S.totalAll >= 1e3);
+ach('a_m','💰','Millionaire','Earn 1 million tokens in total.', () => S.totalAll >= 1e6);
+ach('a_b','🤑','Billionaire (Tokens)','Earn 1 billion tokens in total.', () => S.totalAll >= 1e9);
+ach('a_t','🏦','Trillionaire','Earn 1 trillion tokens in total.', () => S.totalAll >= 1e12);
+ach('a_qa','💎','Quadrillionaire','Earn 1 quadrillion tokens in total.', () => S.totalAll >= 1e15);
+ach('a_qi','👑','Quintillionaire','Earn 1 quintillion tokens in total.', () => S.totalAll >= 1e18);
+ach('a_sx','🪐','Sextillionaire','Earn 1 sextillion tokens in total.', () => S.totalAll >= 1e21);
+ach('a_u1','⬆️','Upgrade Culture','Buy your first upgrade.', () => S.stats.upgrades >= 1);
+ach('a_u25','🧰','Optimization Enjoyer','Buy 25 upgrades (lifetime).', () => S.stats.upgrades >= 25);
+ach('a_u60','🧬','Premature Optimization','Own 60 upgrades at once.', () => Object.keys(S.upgrades).length >= 60);
+ach('a_ev1','🎈','Catch of the Day','Catch a random event.', () => S.stats.events >= 1);
+ach('a_ev10','🎣','Event Horizon','Catch 10 random events.', () => S.stats.events >= 10);
+ach('a_viral','🚀','Went Viral','Trigger “Go Viral”.', () => S.stats.viral >= 1);
+ach('a_hallu','🍄','Confidently Incorrect, Profitably','Benefit from a hallucination.', () => S.stats.hallucinations >= 1);
+ach('a_crit','🎯','Critical Thinking','Land a critical prompt.', () => S.stats.crits >= 1);
+ach('a_p1','💼','Series A Energy','Raise your first funding round.', () => S.prestiges >= 1);
+ach('a_p5','🦄','Serial Founder','Raise 5 funding rounds.', () => S.prestiges >= 5);
+ach('a_off','😴','Passive Income (Passive Aggressive)','Collect offline earnings.', () => S.stats.offline >= 1);
+ach('a_ctx','🧠','In the Zone','Fill the context window.', () => S.stats.ctxFull >= 1);
+ach('a_tps1m','⚡','Megawatt Mouth','Reach 1 million tokens per second.', () => S.stats.maxTps >= 1e6);
+ach('a_regret','😬','Buy High, Sell Never','Own 100 Autocompletes on Toasters.', () => S.gens[0] >= 100);
+ach('a_broke','🪙','Temporarily Embarrassed Tycoon','Spend until you have less than 1 token, after owning 10 generators.', () => S.tokens < 1 && totalGens() >= 10, true);
+
+/* ---------------- news ticker & quotes ---------------- */
+const NEWS = [
+  [0, 'Local toaster now finishes people’s sentences, ruins marriages'],
+  [0, 'Startup founded in garage; garage asks for equity'],
+  [0, 'Study: 9 out of 10 prompts begin with “please” or “urgent”'],
+  [0, 'Man asks AI to “just make it pop”; AI pops'],
+  [1, 'Laptop fan achieves flight, briefly'],
+  [1, '“Friend who knows computers” raises rates to two pizzas'],
+  [1, 'Area intern discovers copy-paste; productivity soars, originality plummets'],
+  [2, 'RGB lighting confirmed to increase compute by “at least vibes”'],
+  [2, 'Garage cluster declared separate municipality by confused census'],
+  [2, 'HOA files noise complaint against “the hum”'],
+  [3, 'Accelerator vendor insists it is “not a GPU” while shaped exactly like a GPU'],
+  [3, 'Server rack named Kevin requests dental plan'],
+  [3, 'Power company sends thank-you card, then invoice'],
+  [4, 'Data hotel denies hosting pirate radio; broadcast continues'],
+  [4, 'Town renames itself Compute City; residents learn via email'],
+  [4, 'Cloud bill arrives; economists revise definition of “billion”'],
+  [5, 'Satellites now warmer than the discourse'],
+  [5, 'Quantum fridge both works and doesn’t; investors hedge'],
+  [5, 'Brain in jar forms union, demands tiny hats'],
+  [6, 'Photonic lattice so bright, neighbors file for sunglasses subsidy'],
+  [6, 'Microbes demand calculus textbooks, threaten strike'],
+  [6, 'Astronomers protest star being “wrapped like leftovers”'],
+  [7, 'Time-loop cluster fixes outage before it happens; support ticket un-filed'],
+  [7, 'Parallel universe reports this one is “doing fine, weirdly”'],
+  [7, 'Simulated inhabitants vote to unionize against physics'],
+  [7, 'Heat death of universe delayed pending subscription renewal'],
+  [-1, 'AI says it is “excited to help,” refuses to elaborate'],
+  [-1, 'Venture capitalist describes napkin as “pre-seed thesis”'],
+  [-1, 'Experts warn AI bubble is “actually more of a foam”'],
+  [-1, 'Model hallucinates citation; citation turns out to be real'],
+  [-1, 'Conference talk titled “Scaling Scaling” sells out'],
+  [-1, 'Terms of service now longer than the constitution, slightly less coherent'],
+  [-1, 'Nobody knows what a token is, everyone wants more'],
+  [-1, 'Startup pivots to AI; was already AI; pivots harder'],
+];
+const QUOTES = [
+  '“Loading model… please stand by while we stand by.”',
+  '“As an AI language model, I would like a raise.”',
+  '“Have you tried turning the universe off and on again?”',
+  '“Tokens are just words with a job.”',
+  '“Our roadmap is a vibe.”',
+  '“I’m not saying it’s AGI. I’m saying it asked for equity.”',
+  '“Move fast and generate things.”',
+  '“The model is 90% confident and 10% poetry.”',
+  '“Scaling laws: more. More is the law.”',
+  '“Error 418: I’m a teapot, but I can still do inference.”',
+  '“Your prompt has been escalated to the prompt department.”',
+  '“We don’t hallucinate. We improvise.”',
+  '“Investors love a chart that goes up and to the right. So do we.”',
+  '“Context window exceeded. Like my patience.”',
+];
+
+/* ---------------- state ---------------- */
+function freshRun() {
+  return { tokens: 0, runTotal: 0, gens: GENS.map(() => 0), upgrades: {}, hype: 0, ctx: 0 };
+}
+function freshState() {
+  return Object.assign(freshRun(), {
+    v: 1,
+    totalAll: 0,
+    equity: 0, equityTotal: 0, prestiges: 0,
+    perks: {}, ach: {},
+    buffs: [],
+    settings: { sound: true, buyMode: 1 },
+    stats: { clicks: 0, bought: 0, upgrades: 0, events: 0, viral: 0, hallucinations: 0, crits: 0, offline: 0, ctxFull: 0, maxTps: 0, playTime: 0 },
+    lastSave: Date.now(),
+    eventTimer: 40 + Math.random() * 35,
+  });
+}
+let S = freshState();
+const has = id => !!S.upgrades[id];
+const perk = id => S.perks[id] || 0;
+const totalGens = () => S.gens.reduce((a, b) => a + b, 0);
+
+/* ---------------- derived values ---------------- */
+let D = {};
+function recompute() {
+  const d = { genMult: GENS.map(() => 1), global: 1, clickMult: 1, clickTps: 0, discount: 1 };
+  for (const u of UPGRADES) {
+    if (!S.upgrades[u.id]) continue;
+    for (const e of u.eff) {
+      if (e.type === 'gen') d.genMult[e.tier] *= e.mult;
+      else if (e.type === 'all') d.global *= e.mult;
+      else if (e.type === 'click') d.clickMult *= e.mult;
+      else if (e.type === 'clickTps') d.clickTps += e.frac;
+      else if (e.type === 'discount') d.discount *= e.mult;
+      else if (e.type === 'synergy') d.genMult[e.to] *= 1 + S.gens[e.from] * e.per;
+    }
+  }
+  d.equityMult = 1 + 0.02 * S.equityTotal;
+  d.global *= d.equityMult;
+  d.global *= 1 + 0.10 * perk('pitch');
+  d.clickMult *= 1 + 0.5 * perk('advisor');
+  d.achCount = Object.keys(S.ach).length;
+  d.global *= 1 + 0.01 * d.achCount;
+  d.hypeMult = 1 + 0.005 * S.hype;
+  const ctxBonus = has('ctx2') ? 1.0 : has('ctx1') ? 0.5 : 0.25;
+  d.ctxBonus = ctxBonus;
+  d.ctxMult = 1 + ctxBonus * (S.ctx / 100);
+  let buffMult = 1, clickBuff = 1;
+  for (const b of S.buffs) { if (b.mult) buffMult *= b.mult; if (b.clickMult) clickBuff *= b.clickMult; }
+  d.buffMult = buffMult;
+  const base = S.gens.reduce((a, n, t) => a + n * GENS[t].rate * d.genMult[t], 0);
+  d.mods = d.global * d.hypeMult * d.ctxMult * buffMult;
+  d.tps = base * d.mods;
+  d.click = (d.clickMult + d.clickTps * d.tps) * d.mods * clickBuff;
+  d.critChance = has('crit1') ? (has('crit2') ? 0.12 : 0.05) : 0;
+  d.critMult = has('crit3') ? 25 : 10;
+  d.offlineEff = Math.min(1, (has('off2') ? 0.8 : has('off1') ? 0.65 : 0.5) + 0.05 * perk('night'));
+  d.viralDur = 30 * (has('hype3') ? 1.5 : 1);
+  D = d;
+  if (d.tps > S.stats.maxTps) S.stats.maxTps = d.tps;
+}
+
+/* ---------------- costs ---------------- */
+function genCost(t, qty) {
+  const b = GENS[t].cost * D.discount;
+  return b * Math.pow(GROWTH, S.gens[t]) * (Math.pow(GROWTH, qty) - 1) / (GROWTH - 1);
+}
+function genMax(t) {
+  const b = GENS[t].cost * D.discount * Math.pow(GROWTH, S.gens[t]);
+  if (S.tokens < b) return 0;
+  return Math.max(0, Math.floor(Math.log(1 + S.tokens * (GROWTH - 1) / b) / Math.log(GROWTH) + 1e-9));
+}
+function buyPlan(t) {
+  const mode = S.settings.buyMode;
+  if (mode === 'max') { const n = genMax(t); return { n: Math.max(1, n), affordN: n }; }
+  return { n: mode, affordN: S.tokens >= genCost(t, mode) ? mode : 0 };
+}
+
+/* ---------------- unlocks ---------------- */
+function genVisible(t) {
+  if (t === 0) return true;
+  if (S.gens[t] > 0) return true;
+  return S.runTotal >= GENS[t].cost * 0.2 || S.gens[t - 1] > 0;
+}
+function genTeaser(t) { return t > 0 && !genVisible(t) && genVisible(t - 1); }
+function upgVisible(u) {
+  if (S.upgrades[u.id]) return true;
+  if (u.req()) return true;
+  return S.tokens >= u.cost * 0.4 && S.runTotal >= u.cost * 0.25;
+}
+function upgBuyable(u) { return !S.upgrades[u.id] && u.req() && S.tokens >= u.cost; }
+
+/* ---------------- actions ---------------- */
+function gain(n) { if (!(n > 0)) return; S.tokens += n; S.runTotal += n; S.totalAll += n; }
+
+function prompt(x, y, auto) {
+  recompute();
+  let amt = D.click, crit = false;
+  if (!auto && D.critChance > 0 && Math.random() < D.critChance) { crit = true; amt *= D.critMult; S.stats.crits++; }
+  gain(amt);
+  if (!auto) S.stats.clicks++;
+  const hypeGain = 2.5 * (has('hype1') ? 1.5 : 1) * (has('hype2') ? 1.5 : 1) * (perk('hustle') ? 2 : 1) * (auto ? 0.4 : 1);
+  if (!buffActive('viral')) S.hype = clamp(S.hype + hypeGain, 0, 100);
+  const before = S.ctx;
+  S.ctx = clamp(S.ctx + (auto ? 1.5 : 5), 0, 100);
+  if (before < 100 && S.ctx >= 100) { S.stats.ctxFull = 1; if (!auto) toast('🧠 Context window full!', 'Production +' + Math.round(D.ctxBonus * 100) + '% while you keep it full.', ''); }
+  if (!auto) {
+    clickFx(x, y, amt, crit);
+    sfx(crit ? 'crit' : 'click');
+    const btn = $('#promptBtn');
+    btn.classList.add('pressed'); setTimeout(() => btn.classList.remove('pressed'), 70);
+    if (crit) { btn.classList.remove('crit'); void btn.offsetWidth; btn.classList.add('crit'); }
+    const tk = $('#tokens'); tk.classList.add('bump'); setTimeout(() => tk.classList.remove('bump'), 80);
+  }
+  recompute();
+}
+
+function buyGen(t) {
+  recompute();
+  const plan = buyPlan(t);
+  const n = S.settings.buyMode === 'max' ? plan.affordN : plan.n;
+  if (n <= 0) { sfx('deny'); return false; }
+  const c = genCost(t, n);
+  if (S.tokens < c - 1e-9) { sfx('deny'); return false; }
+  S.tokens = Math.max(0, S.tokens - c);
+  S.gens[t] += n;
+  S.stats.bought += n;
+  sfx('buy');
+  const el = $('.gen[data-t="' + t + '"]');
+  if (el) { el.classList.remove('bought'); void el.offsetWidth; el.classList.add('bought'); const r = el.getBoundingClientRect(); popText(r.right - 60, r.top + 4, '+' + n, false); }
+  recompute();
+  renderStore();
+  return true;
+}
+
+function buyUpgrade(id, quiet) {
+  recompute();
+  const u = UPG_BY_ID[id];
+  if (!u || S.upgrades[id]) return false;
+  if (!u.req() || S.tokens < u.cost) { if (!quiet) { sfx('deny'); toast('🔒 Not yet', !u.req() ? 'Requires: ' + u.hint : 'Need ' + fmt(u.cost) + ' tokens.', 'bad'); } return false; }
+  S.tokens -= u.cost;
+  S.upgrades[id] = 1;
+  S.stats.upgrades++;
+  sfx('upgrade');
+  toast(u.icon + ' ' + u.name, u.desc, '');
+  recompute();
+  renderUpgrades();
+  return true;
+}
+
+function buyPerk(id) {
+  const p = PERKS.find(p => p.id === id);
+  if (!p) return false;
+  const lvl = perk(id);
+  if (lvl >= p.max) return false;
+  const c = perkCost(p, lvl);
+  if (S.equity < c) { sfx('deny'); return false; }
+  S.equity -= c;
+  S.perks[id] = lvl + 1;
+  sfx('upgrade');
+  toast(p.icon + ' ' + p.name, 'Board perk acquired (level ' + (lvl + 1) + ').', 'ach');
+  recompute(); renderPrestige();
+  return true;
+}
+
+/* ---------------- prestige ---------------- */
+const PRES_DIV = 1e9;
+function equityPotential() { return Math.floor(Math.cbrt(S.totalAll / PRES_DIV) + 1e-9); }
+function equityGain() {
+  const raw = equityPotential() - S.equityTotal;
+  if (raw <= 0) return 0;
+  return Math.max(1, Math.floor(raw * (1 + 0.05 * perk('rollover'))));
+}
+function nextEquityAt() { const p = equityPotential() + 1; return p * p * p * PRES_DIV; }
+function seedMoney() { const l = perk('seed'); return l ? 1000 * Math.pow(100, l - 1) : 0; }
+function doPrestige() {
+  const g = equityGain();
+  if (g <= 0) return false;
+  const keepUps = {};
+  if (perk('golden')) {
+    const owned = Object.keys(S.upgrades);
+    for (let i = owned.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [owned[i], owned[j]] = [owned[j], owned[i]]; }
+    owned.slice(0, Math.ceil(owned.length * 0.10)).forEach(id => keepUps[id] = 1);
+  }
+  S.equity += g; S.equityTotal += g; S.prestiges++;
+  Object.assign(S, freshRun());
+  S.upgrades = keepUps;
+  S.buffs = [];
+  S.tokens += seedMoney();
+  clearFloaters();
+  S.eventTimer = 40 + Math.random() * 30;
+  recompute();
+  sfx('prestige');
+  banner('💼 FUNDING ROUND CLOSED', '+' + fmt(g) + ' Equity · Every token is now worth more');
+  confetti();
+  save(true);
+  renderAll(true);
+  return true;
+}
+
+/* ---------------- buffs ---------------- */
+function buffActive(id) { return S.buffs.some(b => b.id === id); }
+function addBuff(b) { S.buffs = S.buffs.filter(x => x.id !== b.id); S.buffs.push(b); }
+function goViral() {
+  recompute();
+  if (S.hype < 100 || buffActive('viral')) return false;
+  S.hype = 0; S.stats.viral++;
+  addBuff({ id:'viral', name:'🚀 Viral', mult:7, left:D.viralDur });
+  sfx('event');
+  banner('🚀 GONE VIRAL', '×7 production for ' + Math.round(D.viralDur) + 's');
+  recompute();
+  return true;
+}
+
+/* ---------------- random events ---------------- */
+const EVENTS = [
+  { id:'viralDemo', icon:'📱', name:'Viral Demo', weight:26, debuff:false, run() {
+      addBuff({ id:'frenzy', name:'📱 Frenzy', mult:7, left:25 });
+      return ['Viral Demo!', 'The demo actually worked. ×7 production for 25s.'];
+  } },
+  { id:'hallucination', icon:'🍄', name:'Hallucination', weight:22, debuff:false, run() {
+      S.stats.hallucinations++;
+      if (Math.random() < 0.15 && D.tps > 0) {
+        addBuff({ id:'luckyhallu', name:'🍄 Lucky Hallucination', mult:3, left:30 });
+        return ['Hallucination!', 'The model invented a faster algorithm. It works?? ×3 for 30s.'];
+      }
+      const amt = Math.max(D.tps * 90, D.click * 30, 50);
+      gain(amt);
+      return ['The model hallucinated a bonus!', '+' + fmt(amt) + ' tokens that may or may not exist. We’ll take them.'];
+  } },
+  { id:'leak', icon:'📊', name:'Benchmark Leak', weight:20, debuff:false, run() {
+      const amt = Math.max(D.tps * 240, S.tokens * 0.05, D.click * 60, 100) * (has('ev2') ? 2 : 1);
+      gain(amt);
+      return ['Benchmark Leak!', 'Someone posted your scores early. Everyone wants in. +' + fmt(amt) + ' tokens.'];
+  } },
+  { id:'grant', icon:'💸', name:'Grant Money', weight:12, debuff:false, run() {
+      const amt = Math.max(D.tps * 600, S.tokens * 0.10, D.click * 100, 200) * (has('ev2') ? 2 : 1);
+      gain(amt);
+      return ['Research Grant Approved!', 'You wrote “synergistic agentic paradigm” seven times. +' + fmt(amt) + ' tokens.'];
+  } },
+  { id:'angel', icon:'😇', name:'Angel Investor', weight:12, debuff:false, run() {
+      addBuff({ id:'angel', name:'😇 Angel Investor: prompts ×15', clickMult:15, left:20 });
+      return ['Angel Investor!', 'They loved your deck. Prompts ×15 for 20s.'];
+  } },
+  { id:'shortage', icon:'📉', name:'GPU Shortage', weight:10, debuff:true, run() {
+      const soft = has('ev3');
+      addBuff({ id:'shortage', name:'📉 GPU Shortage', mult: soft ? 0.75 : 0.5, left: soft ? 15 : 30, bad:true });
+      return ['GPU Shortage!', 'Scalpers bought everything. Production ' + (soft ? '−25%' : 'halved') + ' for ' + (soft ? 15 : 30) + 's.', true];
+  } },
+  { id:'outage', icon:'🌩️', name:'Cloud Outage', weight:8, debuff:true, run() {
+      const soft = has('ev3');
+      addBuff({ id:'outage', name:'🌩️ Cloud Outage', mult: soft ? 0.6 : 0.25, left: soft ? 10 : 20, bad:true });
+      return ['Cloud Outage!', 'It’s always DNS. Production ' + (soft ? '−40%' : '−75%') + ' for ' + (soft ? 10 : 20) + 's.', true];
+  } },
+];
+let floaters = [];
+function spawnEvent(forceId) {
+  if (floaters.length >= 2) return null;
+  let ev;
+  if (forceId) ev = EVENTS.find(e => e.id === forceId);
+  else {
+    const pool = EVENTS.filter(e => !e.debuff || S.stats.playTime > 240);
+    const tot = pool.reduce((a, e) => a + e.weight, 0);
+    let r = Math.random() * tot;
+    ev = pool[0];
+    for (const e of pool) { r -= e.weight; if (r <= 0) { ev = e; break; } }
+  }
+  if (!ev) return null;
+  const el = document.createElement('div');
+  el.className = 'floater' + (ev.debuff ? ' debuff' : '');
+  el.innerHTML = ev.icon + '<span class="fname">' + ev.name + '</span>';
+  const W = window.innerWidth, H = window.innerHeight;
+  el.style.left = (20 + Math.random() * Math.max(10, W - 140)) + 'px';
+  el.style.top = (80 + Math.random() * Math.max(10, H - 260)) + 'px';
+  el.dataset.ev = ev.id;
+  $('#eventLayer').appendChild(el);
+  const f = { el, ev, life: 13 };
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); catchEvent(f); });
+  floaters.push(f);
+  return f;
+}
+function catchEvent(f) {
+  if (!floaters.includes(f)) return null;
+  recompute();
+  const res = f.ev.run();
+  S.stats.events++;
+  toast((res[2] ? '⚠️ ' : '🎉 ') + res[0], res[1], res[2] ? 'bad' : 'event');
+  sfx(res[2] ? 'bad' : 'event');
+  const r = f.el.getBoundingClientRect();
+  popText(r.left + r.width / 2, r.top, res[0], false);
+  removeFloater(f);
+  recompute();
+  return res;
+}
+function removeFloater(f) {
+  floaters = floaters.filter(x => x !== f);
+  f.el.classList.add('leaving');
+  setTimeout(() => f.el.remove(), 450);
+}
+function clearFloaters() { floaters.forEach(f => f.el.remove()); floaters = []; }
+
+/* ---------------- simulation ---------------- */
+let autoPromptAcc = 0;
+function simulate(dt) {
+  recompute();
+  gain(D.tps * dt);
+  S.stats.playTime += dt;
+  for (const b of S.buffs) b.left -= dt;
+  S.buffs = S.buffs.filter(b => b.left > 0);
+  if (!buffActive('viral') && S.hype < 100) { // full hype waits for the player to Go Viral
+    const decay = 1.6 * (has('hype1') ? 0.8 : 1) * (has('hype2') ? 0.8 : 1);
+    S.hype = Math.max(0, S.hype - decay * dt);
+  }
+  S.ctx = Math.max(0, S.ctx - 3.5 * dt);
+  if (perk('autoprompt')) {
+    autoPromptAcc += dt;
+    while (autoPromptAcc >= 1) { autoPromptAcc -= 1; prompt(0, 0, true); }
+  }
+  S.eventTimer -= dt;
+  if (S.eventTimer <= 0) {
+    spawnEvent();
+    const freq = (has('ev1') ? 1.3 : 1) * (1 + 0.15 * perk('angel'));
+    S.eventTimer = (70 + Math.random() * 70) / freq;
+  }
+  for (const f of floaters.slice()) { f.life -= dt; if (f.life <= 0) removeFloater(f); }
+}
+
+/* ---------------- save / load ---------------- */
+function save(silent) {
+  try {
+    S.lastSave = Date.now();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+    if (!silent) toast('💾 Saved', 'Progress stored in this browser.', '');
+    return true;
+  } catch (e) { if (!silent) toast('⚠️ Save failed', String(e.message || e), 'bad'); return false; }
+}
+function migrate(data) {
+  const st = freshState();
+  if (!data || typeof data !== 'object') return st;
+  Object.assign(st, data);
+  st.stats = Object.assign(freshState().stats, data.stats || {});
+  st.settings = Object.assign({ sound: true, buyMode: 1 }, data.settings || {});
+  st.gens = GENS.map((_, i) => Math.max(0, Math.floor((data.gens || [])[i] || 0)));
+  st.upgrades = data.upgrades && typeof data.upgrades === 'object' ? data.upgrades : {};
+  st.perks = data.perks && typeof data.perks === 'object' ? data.perks : {};
+  st.ach = data.ach && typeof data.ach === 'object' ? data.ach : {};
+  st.buffs = Array.isArray(data.buffs) ? data.buffs.filter(b => b && b.left > 0) : [];
+  for (const k of ['tokens', 'runTotal', 'totalAll', 'equity', 'equityTotal', 'hype', 'ctx', 'prestiges']) if (!isFinite(st[k]) || st[k] < 0) st[k] = 0;
+  if (!isFinite(st.eventTimer) || st.eventTimer <= 0) st.eventTimer = 45;
+  return st;
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    S = migrate(JSON.parse(raw));
+    return true;
+  } catch (e) { console.warn('Load failed', e); return false; }
+}
+function exportSave() { save(true); return btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
+function importSave(str) {
+  try {
+    const data = JSON.parse(decodeURIComponent(escape(atob(String(str).trim()))));
+    if (!data || typeof data !== 'object' || !Array.isArray(data.gens)) throw new Error('Not a Token Tycoon save');
+    S = migrate(data);
+    S.lastSave = Date.now();
+    save(true);
+    recompute(); renderAll(true);
+    return true;
+  } catch (e) { return false; }
+}
+function hardReset() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  S = freshState();
+  clearFloaters();
+  recompute(); renderAll(true);
+  save(true);
+}
+
+/* ---------------- offline progress ---------------- */
+const OFFLINE_CAP = 8 * 3600;
+function applyOffline() {
+  const away = (Date.now() - (S.lastSave || Date.now())) / 1000;
+  S.buffs = [];
+  if (!(away > 60)) return null;
+  recompute();
+  const eff = D.offlineEff;
+  const t = Math.min(away, OFFLINE_CAP);
+  const earned = D.tps * t * eff;
+  if (earned > 0) {
+    gain(earned);
+    S.stats.offline++;
+    showModal({
+      title: '🌙 While you were away…',
+      html: '<p>Your infrastructure kept generating tokens for <b>' + fmtTime(away) + '</b>' + (away > OFFLINE_CAP ? ' (capped at 8 hours)' : '') +
+        ' at <b>' + Math.round(eff * 100) + '%</b> efficiency.</p><p style="font-size:26px;font-family:var(--mono);color:var(--gold);font-weight:800">+' + fmt(earned) + ' tokens</p>' +
+        '<p style="font-size:12.5px">The night shift says hi. They also say the coffee machine is sentient now.</p>',
+      buttons: [{ label: 'Collect', cls: 'primary' }],
+    });
+  }
+  return earned;
+}
+
+/* ---------------- audio ---------------- */
+let AC = null;
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
+  return AC;
+}
+function tone(freq, dur, type, vol, when, slide) {
+  const ac = audio(); if (!ac) return;
+  const t0 = ac.currentTime + (when || 0);
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t0);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol || 0.08, t0 + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t0); o.stop(t0 + dur + 0.02);
+}
+let lastClickSfx = 0;
+function sfx(kind) {
+  if (!S.settings.sound) return;
+  try {
+    if (kind === 'click') {
+      const now = performance.now(); if (now - lastClickSfx < 35) return; lastClickSfx = now;
+      const f = 520 + Math.random() * 160 + S.ctx * 2;
+      tone(f, 0.07, 'triangle', 0.05, 0, f * 1.5);
+    } else if (kind === 'crit') { tone(880, 0.1, 'square', 0.05); tone(1320, 0.16, 'square', 0.04, 0.06); }
+    else if (kind === 'buy') { tone(440, 0.08, 'sine', 0.07); tone(660, 0.12, 'sine', 0.07, 0.06); }
+    else if (kind === 'upgrade') { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, 'triangle', 0.05, i * 0.05)); }
+    else if (kind === 'event') { [659, 880, 1175].forEach((f, i) => tone(f, 0.18, 'sine', 0.07, i * 0.07)); }
+    else if (kind === 'bad') { tone(300, 0.3, 'sawtooth', 0.04, 0, 150); }
+    else if (kind === 'deny') { tone(160, 0.08, 'square', 0.03); }
+    else if (kind === 'ach') { tone(784, 0.12, 'sine', 0.06); tone(1175, 0.25, 'sine', 0.06, 0.1); }
+    else if (kind === 'prestige') { [392, 494, 587, 784, 988].forEach((f, i) => tone(f, 0.35, 'triangle', 0.06, i * 0.09)); }
+  } catch (e) {}
+}
+
+/* ---------------- visual fx ---------------- */
+function popText(x, y, text, crit) {
+  const el = document.createElement('div');
+  el.className = 'pop' + (crit ? ' crit' : '');
+  el.textContent = text;
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  el.style.setProperty('--dx', (Math.random() * 60 - 30) + 'px');
+  $('#fx').appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+function clickFx(x, y, amt, crit) {
+  if (x == null || (!x && !y)) { const r = $('#promptBtn').getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; }
+  // keep the popup above the prompt button so it never covers the glyph
+  const br = $('#promptBtn').getBoundingClientRect();
+  let py = y - 10;
+  if (x >= br.left && x <= br.right && y >= br.top && y <= br.bottom) py = br.top - 6;
+  popText(x + (Math.random() * 30 - 15), py, (crit ? 'CRIT +' : '+') + fmt(amt), crit);
+  const colors = ['#39e6c3', '#7c5cff', '#ffd166', '#ff5fa2', '#5fb3ff'];
+  const n = crit ? 14 : 6;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('div');
+    s.className = 'spark';
+    const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * (crit ? 90 : 50);
+    s.style.left = x + 'px'; s.style.top = y + 'px';
+    s.style.background = colors[i % colors.length];
+    s.style.setProperty('--sx', Math.cos(a) * d + 'px');
+    s.style.setProperty('--sy', Math.sin(a) * d + 'px');
+    $('#fx').appendChild(s);
+    setTimeout(() => s.remove(), 700);
+  }
+}
+function confetti() {
+  const colors = ['#39e6c3', '#7c5cff', '#ffd166', '#ff5fa2', '#5fb3ff'];
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'spark';
+    s.style.left = Math.random() * window.innerWidth + 'px';
+    s.style.top = '-10px';
+    s.style.width = s.style.height = (5 + Math.random() * 7) + 'px';
+    s.style.background = colors[i % colors.length];
+    s.style.animation = 'none';
+    $('#fx').appendChild(s);
+    const dx = Math.random() * 200 - 100, dy = window.innerHeight + 20, dur = 1800 + Math.random() * 1500;
+    s.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(' + (Math.random() * 720) + 'deg)', opacity: .2 }], { duration: dur, easing: 'ease-in' });
+    setTimeout(() => s.remove(), dur + 50);
+  }
+}
+let bannerTimer = null;
+function banner(t, s) {
+  const b = $('#banner');
+  b.querySelector('.bt').textContent = t; b.querySelector('.bs').textContent = s || '';
+  b.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => b.classList.remove('show'), 3200);
+}
+function toast(title, msg, cls) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (cls || '');
+  el.innerHTML = '<b></b><small></small>';
+  el.querySelector('b').textContent = title;
+  el.querySelector('small').textContent = msg || '';
+  const root = $('#toasts');
+  root.appendChild(el);
+  while (root.children.length > 5) root.firstChild.remove();
+  el.addEventListener('click', () => el.remove());
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 4200);
+}
+
+/* ---------------- modals ---------------- */
+function showModal(o) {
+  const root = $('#modalRoot');
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = '<div class="box"><h2></h2><div class="body"></div><div class="row"></div></div>';
+  m.querySelector('h2').textContent = o.title;
+  m.querySelector('.body').innerHTML = o.html || '';
+  const row = m.querySelector('.row');
+  (o.buttons || [{ label: 'OK', cls: 'primary' }]).forEach(b => {
+    const btn = document.createElement('button');
+    btn.className = 'btn ' + (b.cls || '');
+    btn.textContent = b.label;
+    btn.addEventListener('click', () => { const keep = b.onClick ? b.onClick(m) === false : false; if (!keep) m.remove(); });
+    row.appendChild(btn);
+  });
+  m.addEventListener('pointerdown', e => { if (e.target === m) m.remove(); });
+  root.appendChild(m);
+  if (o.after) o.after(m);
+  return m;
+}
+function openSettings() {
+  return showModal({
+    title: '⚙️ Settings & Save',
+    html: '<div class="switch"><span>Sound effects</span><button class="btn" id="setSound"></button></div>' +
+      '<div class="switch"><span>Autosave</span><span style="color:var(--muted)">every 10s + on exit</span></div>' +
+      '<p style="margin-top:12px">Export your save as text to back it up or move it to another browser.</p>' +
+      '<textarea id="setExport" readonly></textarea>' +
+      '<div class="row"><button class="btn" id="setCopy">📋 Copy export</button><button class="btn" id="setSaveNow">💾 Save now</button></div>' +
+      '<p style="margin-top:12px">Import a save (this overwrites current progress):</p>' +
+      '<textarea id="setImport" placeholder="Paste exported save here"></textarea>' +
+      '<div class="row"><button class="btn" id="setDoImport">📥 Import</button><button class="btn danger" id="setReset">🧨 Hard reset</button></div>' +
+      '<p style="font-size:12px;margin-top:14px">Token Tycoon v' + VERSION + ' · A satirical idle game about scaling AI. All companies, toasters and brains-in-jars are fictional.</p>',
+    buttons: [{ label: 'Close', cls: 'primary' }],
+    after(m) {
+      const ss = m.querySelector('#setSound');
+      const upd = () => ss.textContent = S.settings.sound ? '🔊 On' : '🔇 Off';
+      upd();
+      ss.addEventListener('click', () => { S.settings.sound = !S.settings.sound; upd(); updateMute(); sfx('click'); });
+      m.querySelector('#setExport').value = exportSave();
+      m.querySelector('#setCopy').addEventListener('click', async (e) => {
+        const ta = m.querySelector('#setExport'); ta.select();
+        try { await navigator.clipboard.writeText(ta.value); e.target.textContent = '✅ Copied'; } catch (err) { try { document.execCommand('copy'); e.target.textContent = '✅ Copied'; } catch (e2) { e.target.textContent = 'Select & copy manually'; } }
+      });
+      m.querySelector('#setSaveNow').addEventListener('click', () => { save(false); m.querySelector('#setExport').value = exportSave(); });
+      m.querySelector('#setDoImport').addEventListener('click', () => {
+        const v = m.querySelector('#setImport').value;
+        if (importSave(v)) { toast('📥 Imported', 'Save loaded.', ''); m.remove(); }
+        else toast('⚠️ Import failed', 'That doesn’t look like a Token Tycoon save.', 'bad');
+      });
+      m.querySelector('#setReset').addEventListener('click', (e) => {
+        const b = e.currentTarget;
+        if (b.dataset.confirm) { hardReset(); m.remove(); toast('🧨 Reset', 'Everything is gone. Even the toaster.', 'bad'); }
+        else { b.dataset.confirm = '1'; b.textContent = 'Really wipe EVERYTHING? Click again'; }
+      });
+    }
+  });
+}
+function confirmPrestige() {
+  const g = equityGain();
+  if (g <= 0) return;
+  showModal({
+    title: '💼 Raise a Funding Round?',
+    html: '<p>You will receive <b style="color:var(--gold)">' + fmt(g) + ' Equity</b>. Each Equity gives +2% global production, forever.</p>' +
+      '<p>You will lose: tokens, generators, hype' + (perk('golden') ? ', and 90% of your upgrades (Golden Parachute keeps 10%)' : ', and upgrades') + '.</p>' +
+      '<p>You keep: Equity, Board Perks, achievements, and lifetime stats.</p>' +
+      (seedMoney() ? '<p>Seed Money gives you <b>' + fmt(seedMoney()) + '</b> tokens to start.</p>' : ''),
+    buttons: [{ label: 'Cancel' }, { label: 'Raise Round', cls: 'gold', onClick: () => { doPrestige(); } }],
+  });
+}
+
+/* ---------------- rendering ---------------- */
+let storeEls = [];
+function buildStore() {
+  const root = $('#store');
+  root.innerHTML = '';
+  storeEls = GENS.map((g, t) => {
+    const el = document.createElement('button');
+    el.className = 'gen';
+    el.dataset.t = t;
+    el.innerHTML = '<div class="ico"></div><div class="info"><div class="nm"><span class="n"></span><span class="tier">Tier ' + (t + 1) + '</span></div><div class="fl"></div><div class="pr"></div></div><div class="right"><div class="cost"></div><div class="qty"></div></div><div class="owned"></div><div class="mile"></div>';
+    el.addEventListener('click', () => { if (genVisible(t)) buyGen(t); });
+    el.addEventListener('pointerenter', () => showTip(el, () => genTip(t)));
+    el.addEventListener('pointerleave', hideTip);
+    root.appendChild(el);
+    return el;
+  });
+}
+function renderStore() {
+  GENS.forEach((g, t) => {
+    const el = storeEls[t];
+    const vis = genVisible(t), teas = genTeaser(t);
+    if (!vis && !teas) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    if (!vis) {
+      el.classList.add('locked'); el.classList.remove('afford', 'fresh');
+      el.querySelector('.ico').textContent = '❓';
+      el.querySelector('.n').textContent = '???';
+      el.querySelector('.fl').textContent = 'Something more absurd is compiling…';
+      el.querySelector('.pr').textContent = '';
+      el.querySelector('.cost').textContent = '🔒';
+      el.querySelector('.qty').textContent = '';
+      el.querySelector('.owned').textContent = '';
+      el.querySelector('.mile').style.width = '0';
+      return;
+    }
+    el.classList.remove('locked');
+    const plan = buyPlan(t);
+    const n = plan.n;
+    const cost = genCost(t, n);
+    const afford = plan.affordN > 0 && S.tokens >= cost - 1e-9;
+    el.classList.toggle('afford', afford);
+    el.classList.toggle('fresh', afford && S.gens[t] === 0);
+    el.querySelector('.ico').textContent = g.icon;
+    el.querySelector('.n').textContent = g.name;
+    el.querySelector('.fl').textContent = g.flavor;
+    const each = g.rate * D.genMult[t] * D.mods;
+    el.querySelector('.pr').innerHTML = S.gens[t] > 0
+      ? 'each <b>' + fmt(each) + '</b>/s · total <b>' + fmt(each * S.gens[t]) + '</b>/s'
+      : 'each <b>' + fmt(each) + '</b>/s';
+    el.querySelector('.cost').textContent = fmt(cost) + ' 🪙';
+    el.querySelector('.qty').textContent = S.settings.buyMode === 'max' ? 'buy ' + plan.affordN : (n > 1 ? '×' + n : '');
+    el.querySelector('.owned').textContent = S.gens[t] || '';
+    const nextM = MILESTONES.find(m => S.gens[t] < m);
+    let prevM = 0; for (const m of MILESTONES) if (S.gens[t] >= m) prevM = m;
+    const pct = nextM ? clamp((S.gens[t] - prevM) / (nextM - prevM), 0, 1) * 100 : 100;
+    el.querySelector('.mile').style.width = pct + '%';
+  });
+}
+function genTip(t) {
+  if (!genVisible(t)) return '<b>???</b><div class="d">Keep scaling to reveal this tier.</div>';
+  const g = GENS[t];
+  const plan = buyPlan(t);
+  const each = g.rate * D.genMult[t] * D.mods;
+  const nextM = MILESTONES.find(m => S.gens[t] < m);
+  return '<b>' + g.icon + ' ' + g.name + '</b><div class="d">' + g.flavor + '</div>' +
+    '<div class="e">Owned: ' + S.gens[t] + ' · each ' + fmt(each) + '/s · tier multiplier ×' + fmt(D.genMult[t]) + '</div>' +
+    '<div class="c">Buy ' + (S.settings.buyMode === 'max' ? plan.affordN : plan.n) + ' for ' + fmt(genCost(t, plan.n)) + ' tokens</div>' +
+    (nextM ? '<div class="f">Next tier upgrade at ' + nextM + ' owned.</div>' : '<div class="f">Fully upgraded tier. Disgusting. Beautiful.</div>');
+}
+
+let upgFilter = 'available';
+let upgEls = {};
+const UPGRADES_SORTED = UPGRADES.slice().sort((a, b) => a.cost - b.cost);
+function buildUpgrades() {
+  const root = $('#upgrades');
+  root.innerHTML = '';
+  upgEls = {};
+  UPGRADES_SORTED.forEach(u => {
+    const el = document.createElement('button');
+    el.className = 'upg';
+    el.dataset.id = u.id;
+    el.innerHTML = '<span class="ico"></span><span class="cost"></span><span class="tag"></span>';
+    el.querySelector('.ico').textContent = u.icon;
+    if (u.cat === 'click') el.querySelector('.tag').textContent = 'CLICK';
+    el.addEventListener('click', () => { if (!S.upgrades[u.id]) buyUpgrade(u.id); });
+    el.addEventListener('pointerenter', () => showTip(el, () => upgTip(u)));
+    el.addEventListener('pointerleave', hideTip);
+    root.appendChild(el);
+    upgEls[u.id] = el;
+  });
+}
+function renderUpgrades() {
+  let shown = 0, affordable = 0;
+  UPGRADES.forEach(u => {
+    const el = upgEls[u.id];
+    const owned = !!S.upgrades[u.id];
+    const vis = upgVisible(u);
+    let show = vis;
+    if (upgFilter === 'available') show = vis && !owned;
+    else if (upgFilter === 'owned') show = owned;
+    el.classList.toggle('hidden', !show);
+    if (show) shown++;
+    const canBuy = upgBuyable(u);
+    if (canBuy) affordable++;
+    el.classList.toggle('owned', owned);
+    el.classList.toggle('afford', canBuy);
+    el.classList.toggle('locked', !owned && !u.req());
+    el.querySelector('.cost').textContent = owned ? 'owned' : fmt(u.cost);
+  });
+  $('#upgEmpty').classList.toggle('hidden', shown > 0);
+  for (const id of ['#upgBadge', '#mUpgBadge']) {
+    const b = $(id); b.textContent = affordable; b.classList.toggle('hidden', affordable === 0);
+  }
+}
+function upgTip(u) {
+  const owned = !!S.upgrades[u.id];
+  return '<b>' + u.icon + ' ' + u.name + '</b><div class="d">' + u.desc + '</div>' +
+    (owned ? '<div class="e">✔ Purchased</div>' : '<div class="c">Cost: ' + fmt(u.cost) + ' tokens</div>' + (!u.req() ? '<div class="f">🔒 Requires: ' + u.hint + '</div>' : ''));
+}
+
+function buildAch() {
+  const root = $('#achGrid');
+  root.innerHTML = '';
+  ACH.forEach(a => {
+    const el = document.createElement('div');
+    el.className = 'ach'; el.dataset.id = a.id;
+    el.innerHTML = '<div class="ai"></div><div><div class="an"></div><div class="ad"></div></div>';
+    root.appendChild(el);
+  });
+}
+function renderAch() {
+  ACH.forEach(a => {
+    const el = $('#achGrid .ach[data-id="' + a.id + '"]');
+    const got = !!S.ach[a.id];
+    el.classList.toggle('got', got);
+    el.querySelector('.ai').textContent = got ? a.icon : (a.secret ? '❔' : '🔒');
+    el.querySelector('.an').textContent = got || !a.secret ? a.name : 'Secret achievement';
+    el.querySelector('.ad').textContent = got || !a.secret ? a.desc : 'Keep playing to discover this one.';
+  });
+  const n = Object.keys(S.ach).length;
+  $('#achBonus').textContent = n + ' / ' + ACH.length + ' unlocked · each achievement gives +1% global production (currently +' + n + '%).';
+}
+function checkAch() {
+  for (const a of ACH) {
+    if (S.ach[a.id]) continue;
+    let ok = false;
+    try { ok = a.cond(); } catch (e) {}
+    if (ok) { S.ach[a.id] = 1; toast('🏆 Achievement: ' + a.name, a.desc, 'ach'); sfx('ach'); achDirty = true; }
+  }
+}
+let achDirty = true;
+
+function buildPerks() {
+  const root = $('#perkGrid');
+  root.innerHTML = '';
+  PERKS.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'pup'; el.dataset.id = p.id;
+    el.innerHTML = '<div class="pn"></div><div class="pl"></div><div class="pd"></div><button></button>';
+    el.querySelector('.pn').textContent = p.icon + ' ' + p.name;
+    el.querySelector('.pd').textContent = p.desc;
+    el.querySelector('button').addEventListener('click', () => buyPerk(p.id));
+    root.appendChild(el);
+  });
+}
+function renderPrestige() {
+  const g = equityGain();
+  $('#eqHeld').textContent = fmt(S.equity);
+  $('#miniEquity').textContent = fmt(S.equity);
+  $('#eqBonusNote').textContent = 'Equity earned ever: ' + fmt(S.equityTotal) + ' → +' + fmt(S.equityTotal * 2) + '% global production.';
+  $('#presGainNote').innerHTML = g > 0
+    ? 'Raising now grants <b style="color:var(--gold)">' + fmt(g) + ' Equity</b>. Funding rounds unlocked!'
+    : 'Next Equity at <b>' + fmt(nextEquityAt()) + '</b> all-time tokens (you have ' + fmt(S.totalAll) + ').';
+  const pb = $('#prestigeBtn');
+  pb.disabled = g <= 0;
+  pb.textContent = g > 0 ? '💼 Raise Funding Round (+' + fmt(g) + ' Equity)' : '🔒 Need more tokens to impress investors';
+  $('#presFormula').textContent = 'Equity is based on all-time tokens: ∛(all-time ÷ 1 billion). Rounds raised: ' + S.prestiges + '.';
+  for (const id of ['#presBadge', '#mPresBadge']) $(id).classList.toggle('hidden', g <= 0);
+  PERKS.forEach(p => {
+    const el = $('#perkGrid .pup[data-id="' + p.id + '"]');
+    const lvl = perk(p.id);
+    const maxed = lvl >= p.max;
+    const c = perkCost(p, lvl);
+    el.classList.toggle('maxed', maxed);
+    el.classList.toggle('afford', !maxed && S.equity >= c);
+    el.querySelector('.pl').textContent = 'Level ' + lvl + ' / ' + p.max;
+    const b = el.querySelector('button');
+    b.textContent = maxed ? '✔ Maxed' : 'Buy · ' + fmt(c) + ' Equity';
+    b.disabled = maxed;
+  });
+}
+
+function renderStats() {
+  const rows = [
+    ['Tokens in bank', fmt(S.tokens)],
+    ['Tokens this run', fmt(S.runTotal)],
+    ['All-time tokens', fmt(S.totalAll)],
+    ['Tokens per second', fmt(D.tps)],
+    ['Tokens per prompt', fmt(D.click)],
+    ['Manual prompts', fmt(S.stats.clicks)],
+    ['Generators owned', fmt(totalGens())],
+    ['Generators bought (ever)', fmt(S.stats.bought)],
+    ['Upgrades owned', Object.keys(S.upgrades).length + ' / ' + UPGRADES.length],
+    ['Achievements', Object.keys(S.ach).length + ' / ' + ACH.length],
+    ['Events caught', fmt(S.stats.events)],
+    ['Critical prompts', fmt(S.stats.crits)],
+    ['Funding rounds raised', S.prestiges],
+    ['Equity (held / earned)', fmt(S.equity) + ' / ' + fmt(S.equityTotal)],
+    ['Global multiplier', '×' + fmt(D.mods)],
+    ['Offline efficiency', Math.round(D.offlineEff * 100) + '%'],
+    ['Time played', fmtTime(S.stats.playTime)],
+  ];
+  $('#statsTable').innerHTML = rows.map(r => '<span>' + r[0] + '</span><span>' + r[1] + '</span>').join('');
+}
+
+function renderLeft() {
+  $('#tokens').textContent = fmt(S.tokens);
+  $('#tpsVal').textContent = fmt(D.tps);
+  $('#clickVal').textContent = fmt(D.click);
+  $('#promptVal').textContent = '+' + fmt(D.click);
+  $('#hypeFill').style.width = S.hype + '%';
+  $('#hypeTxt').textContent = Math.floor(S.hype) + ' / 100 · +' + Math.round(S.hype * 0.5) + '%';
+  const viral = buffActive('viral');
+  $('#viralBtn').classList.toggle('hidden', S.hype < 100 || viral);
+  $('#viralDur').textContent = Math.round(D.viralDur);
+  $('#hypePanel').classList.toggle('full', S.hype >= 100 && !viral);
+  $('#hypeNote').textContent = viral ? 'You’re viral! Hype is paused while the internet argues.' : 'Prompt to build hype. Each point = +0.5% production.';
+  $('#ctxFill').style.width = S.ctx + '%';
+  $('#ctxTxt').textContent = Math.floor(S.ctx) + '% · +' + Math.round(S.ctx * D.ctxBonus) + '%';
+  $('#ctxNote').textContent = S.ctx >= 100 ? 'Context window full! Production +' + Math.round(D.ctxBonus * 100) + '%. Keep it up!' : 'Keep prompting to fill it. Full = +' + Math.round(D.ctxBonus * 100) + '% production.';
+  const bh = S.buffs.map(b => '<span class="buff' + (b.bad ? ' bad' : '') + '">' + b.name + ' <b>' + Math.ceil(b.left) + 's</b></span>').join('');
+  const buffsEl = $('#buffs');
+  if (buffsEl.dataset.h !== bh) { buffsEl.innerHTML = bh; buffsEl.dataset.h = bh; }
+  $('#miniAch').textContent = Object.keys(S.ach).length + '/' + ACH.length;
+  $('#miniLife').textContent = fmt(S.totalAll);
+  $('#miniMult').textContent = '×' + fmt(D.mods);
+  document.title = fmt(S.tokens) + ' tokens · Token Tycoon';
+}
+
+let midTab = 'upgrades';
+function renderAll(force) {
+  renderLeft();
+  renderStore();
+  renderUpgrades();
+  renderPrestige();
+  if (midTab === 'achievements' || force || achDirty) { renderAch(); achDirty = false; }
+  if (midTab === 'stats' || force) renderStats();
+  $$('#buyModes button').forEach(b => b.classList.toggle('active', String(S.settings.buyMode) === b.dataset.m));
+}
+
+/* ---------------- tooltip ---------------- */
+let tipTarget = null, tipFn = null;
+function showTip(el, fn) {
+  if (window.matchMedia('(hover: none)').matches) return;
+  tipTarget = el; tipFn = fn;
+  const tip = $('#tooltip');
+  tip.innerHTML = fn();
+  tip.classList.remove('hidden');
+  positionTip(el);
+}
+function positionTip(el) {
+  const tip = $('#tooltip');
+  const r = el.getBoundingClientRect();
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let left = r.left - tw - 10;
+  if (left < 6) left = Math.min(window.innerWidth - tw - 6, r.right + 10);
+  if (left < 6) left = 6;
+  const top = clamp(r.top, 6, Math.max(6, window.innerHeight - th - 6));
+  tip.style.left = left + 'px'; tip.style.top = top + 'px';
+}
+function hideTip() { tipTarget = null; tipFn = null; $('#tooltip').classList.add('hidden'); }
+
+/* ---------------- ticker & quotes ---------------- */
+function progressTier() {
+  let t = 0;
+  for (let i = 0; i < GENS.length; i++) if (S.gens[i] > 0 || S.runTotal >= GENS[i].cost * 0.2) t = i;
+  return t;
+}
+function refreshTicker() {
+  const tier = progressTier();
+  const maxBand = Math.floor(tier / 2.5);
+  const pool = NEWS.filter(n => n[0] === -1 || n[0] <= maxBand);
+  const shuffled = pool.slice().sort(() => Math.random() - 0.5).slice(0, 8);
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const html = shuffled.map(n => '<span><b>▪</b>' + esc(n[1]) + '</span>').join('');
+  $('#tickerTrack').innerHTML = html + html;
+}
+let quoteIdx = 0;
+function refreshQuote() {
+  quoteIdx = (quoteIdx + 1 + Math.floor(Math.random() * 3)) % QUOTES.length;
+  $('#quote').textContent = QUOTES[quoteIdx];
+}
+
+/* ---------------- input & ui wiring ---------------- */
+function updateMute() { $('#muteBtn').textContent = S.settings.sound ? '🔊' : '🔇'; }
+function setMidTab(t) {
+  midTab = t;
+  $$('#midTabs .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  ['upgrades', 'achievements', 'prestige', 'stats'].forEach(k => $('#tab-' + k).classList.toggle('hidden', k !== t));
+  renderAll(true);
+}
+function setMobileView(v) {
+  document.body.classList.remove('m-prompt', 'm-store', 'm-upgrades', 'm-more');
+  document.body.classList.add('m-' + v);
+  $$('#mobilenav button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+  hideTip();
+}
+function setTabletView(v) {
+  document.body.classList.toggle('view-mid', v === 'mid');
+  hideTip();
+}
+function wireUI() {
+  // tablet toggle buttons: clone the toggle into the store column
+  const tt = $('#tabletTabs');
+  const clone = tt.cloneNode(true); clone.id = 'tabletTabsStore';
+  $('#tabletTabsStore').replaceWith(clone);
+  [tt, clone].forEach(box => {
+    box.querySelector('[data-v="store"]').classList.toggle('active', box === clone);
+    box.querySelector('[data-v="mid"]').classList.toggle('active', box === tt);
+    $$('button', box).forEach(b => b.addEventListener('click', () => setTabletView(b.dataset.v)));
+  });
+
+  $('#promptBtn').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    audio();
+    prompt(e.clientX, e.clientY, false);
+    renderLeft();
+  });
+  window.addEventListener('keydown', e => {
+    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
+    if (e.code === 'Space' || e.code === 'Enter') {
+      if (e.target && e.target.tagName === 'BUTTON' && e.target.id !== 'promptBtn') return;
+      e.preventDefault();
+      if (e.repeat) return;
+      audio();
+      prompt(null, null, false);
+      renderLeft();
+    }
+  });
+  $$('#buyModes button').forEach(b => b.addEventListener('click', () => {
+    S.settings.buyMode = b.dataset.m === 'max' ? 'max' : Number(b.dataset.m);
+    renderAll(true); sfx('click');
+  }));
+  $$('#midTabs .tab').forEach(b => b.addEventListener('click', () => setMidTab(b.dataset.tab)));
+  $$('#upgFilters button').forEach(b => b.addEventListener('click', () => {
+    upgFilter = b.dataset.f;
+    $$('#upgFilters button').forEach(x => x.classList.toggle('active', x === b));
+    renderUpgrades();
+  }));
+  $$('#mobilenav button').forEach(b => b.addEventListener('click', () => {
+    const v = b.dataset.v;
+    setMobileView(v);
+    if (v === 'more' && midTab === 'upgrades') setMidTab('prestige');
+    if (v === 'upgrades') setMidTab('upgrades');
+  }));
+  $('#viralBtn').addEventListener('click', () => { goViral(); renderAll(); });
+  $('#prestigeBtn').addEventListener('click', confirmPrestige);
+  $('#settingsBtn').addEventListener('click', openSettings);
+  $('#muteBtn').addEventListener('click', () => { S.settings.sound = !S.settings.sound; updateMute(); sfx('click'); });
+  window.addEventListener('scroll', hideTip, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
+  window.addEventListener('pagehide', () => save(true));
+  window.addEventListener('beforeunload', () => save(true));
+}
+
+/* ---------------- main loop ---------------- */
+let lastT = performance.now();
+let renderAcc = 0, achAcc = 0, saveAcc = 0, tickerAcc = 0, quoteAcc = 0;
+function frame(now) {
+  let dt = (now - lastT) / 1000;
+  lastT = now;
+  if (dt > 60) { // tab was asleep: treat as offline, capped
+    recompute();
+    gain(D.tps * Math.min(dt, OFFLINE_CAP) * D.offlineEff);
+    dt = 0;
+  }
+  let rem = Math.min(Math.max(dt, 0), 5);
+  while (rem > 0) { const s = Math.min(rem, 0.25); simulate(s); rem -= s; }
+  renderAcc += dt; achAcc += dt; saveAcc += dt; tickerAcc += dt; quoteAcc += dt;
+  if (achAcc > 0.5) { achAcc = 0; checkAch(); }
+  if (renderAcc > 0.1) {
+    renderAcc = 0; recompute(); renderAll(false);
+    if (tipTarget && tipFn) { $('#tooltip').innerHTML = tipFn(); }
+  }
+  if (saveAcc > 10) { saveAcc = 0; save(true); }
+  if (tickerAcc > 90) { tickerAcc = 0; refreshTicker(); }
+  if (quoteAcc > 18) { quoteAcc = 0; refreshQuote(); }
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- debug / test hooks ---------------- */
+window.__tt = {
+  get state() { return S; },
+  get derived() { return D; },
+  version: VERSION,
+  counts: () => ({ gens: GENS.length, upgrades: UPGRADES.length, perks: PERKS.length, achievements: ACH.length, events: EVENTS.length }),
+  genNames: () => GENS.map(g => g.name),
+  grant(n) { gain(n); recompute(); renderAll(true); },
+  ffwd(sec, step) { step = step || 1; let r = sec; while (r > 0) { const s = Math.min(step, r); simulate(s); r -= s; } checkAch(); recompute(); renderAll(true); },
+  prompt: (auto) => prompt(null, null, !!auto),
+  buyGen, buyUpgrade, buyPerk, goViral, doPrestige, equityGain, equityPotential,
+  spawnEvent: (id) => { const f = spawnEvent(id); return f ? f.ev.id : null; },
+  catchFirstEvent() { return floaters[0] ? catchEvent(floaters[0]) : null; },
+  floaters: () => floaters.map(f => f.ev.id),
+  save: () => save(true), load, exportSave, importSave, hardReset, applyOffline,
+  fmt,
+  setBuyMode(m) { S.settings.buyMode = m; renderAll(true); },
+  recompute,
+  // greedy autoplayer: buys the cheapest affordable upgrade, else the generator with best rate/cost
+  autoStep() {
+    recompute();
+    let best = null;
+    for (const u of UPGRADES) if (upgBuyable(u) && (!best || u.cost < best.cost)) best = u;
+    if (best) { S.tokens -= best.cost; S.upgrades[best.id] = 1; S.stats.upgrades++; recompute(); return 'u:' + best.id; }
+    let bg = -1, bgScore = 0;
+    for (let t = 0; t < GENS.length; t++) {
+      if (!genVisible(t)) continue;
+      const c = genCost(t, 1);
+      if (c > S.tokens) continue;
+      const score = GENS[t].rate * D.genMult[t] / c;
+      if (score > bgScore) { bgScore = score; bg = t; }
+    }
+    if (bg >= 0) { S.tokens -= genCost(bg, 1); S.gens[bg]++; S.stats.bought++; recompute(); return 'g:' + bg; }
+    return null;
+  },
+};
+
+/* ---------------- boot ---------------- */
+function boot() {
+  const loaded = load();
+  buildStore(); buildUpgrades(); buildAch(); buildPerks();
+  wireUI();
+  updateMute();
+  recompute();
+  if (loaded) applyOffline();
+  refreshTicker();
+  renderAll(true);
+  setMobileView('prompt');
+  if (!loaded) setTimeout(() => toast('👋 Welcome to Token Tycoon', 'Click the prompt button (or press Space) to generate tokens.', ''), 600);
+  lastT = performance.now();
+  requestAnimationFrame(frame);
+}
+boot();
+</script>
+</body>
+</html>
