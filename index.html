@@ -172,6 +172,10 @@ button:disabled{cursor:not-allowed}
 @keyframes affordPulse{50%{box-shadow:0 0 18px rgba(57,230,195,.45)}}
 .gen:active.afford{transform:scale(.985)}
 .gen.locked{opacity:.6;filter:grayscale(.8)}
+.gen.gated{opacity:.85;filter:none;border-style:dashed;border-color:#6b5a22}
+.gen.gated .ico{filter:grayscale(.5)}
+.gen .gate{color:var(--gold);font-weight:700}
+.goalLine{width:100%;font-size:12.5px;color:var(--gold);background:rgba(255,209,102,.07);border:1px dashed rgba(255,209,102,.35);border-radius:10px;padding:6px 8px;min-height:18px}
 .gen.bought{animation:bought .35s}
 @keyframes bought{0%{background:#27544c}100%{background:var(--panel)}}
 .gen .mile{position:absolute;left:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--accent2),var(--accent));opacity:.8}
@@ -276,7 +280,7 @@ button:disabled{cursor:not-allowed}
 <body class="m-prompt view-store">
 
 <header id="topbar">
-  <div class="logo"><span class="chip">T</span>Token Tycoon <small>v0.1</small></div>
+  <div class="logo"><span class="chip">T</span>Token Tycoon <small>v0.2</small></div>
   <div id="ticker"><span class="lbl">LIVE</span><div id="tickerTrack"></div></div>
   <div class="topbtns">
     <button class="iconbtn" id="muteBtn" title="Toggle sound">🔊</button>
@@ -318,6 +322,8 @@ button:disabled{cursor:not-allowed}
     </div>
 
     <div id="quote">“Loading model… please stand by while we stand by.”</div>
+
+    <div class="goalLine" id="goalLine"></div>
 
     <div id="statsMini">
       <div><b id="miniEquity">0</b><span>Equity</span></div>
@@ -408,7 +414,7 @@ button:disabled{cursor:not-allowed}
    TOKEN TYCOON — a satirical idle game about scaling AI.
    Single file, no dependencies. Works from file://.
    ===================================================================== */
-const VERSION = '0.1';
+const VERSION = '0.2';
 const SAVE_KEY = 'tokenTycoon.save.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -446,6 +452,11 @@ function fmtTime(s) {
 
 /* ---------------- generators ---------------- */
 const GROWTH = 1.15;
+// v0.2: each tier's price grows faster per unit owned than the tier before it,
+// so late tiers can't be spammed and pushing further takes prestige power.
+const growthOf = t => 1.15 + 0.012 * t;
+const CTX_HOLD = 3;            // seconds a full context window stays full (issue #1)
+const CTX_RENOTIFY_BELOW = 75; // "full" toast can fire again only after dropping below this
 const GENS = [
   { icon:'🍞', name:'Autocomplete on a Toaster', cost:15, rate:0.1,
     flavor:'It predicts your next word. It’s usually “the.” Occasionally “banana.”',
@@ -456,55 +467,55 @@ const GENS = [
   { icon:'🤓', name:'Friend Who “Knows Computers”', cost:1100, rate:7.33,
     flavor:'Installed Linux once. Bills exclusively in pizza and validation.',
     ups:['Pay in Pizza','Pay in Exposure','Ask Nicely','Let Him Explain Mechanical Keyboards','Make Him CTO'] },
-  { icon:'🎮', name:'Consumer GPU (RGB, Obviously)', cost:12000, rate:67,
+  { icon:'🎮', name:'Consumer GPU (RGB, Obviously)', cost:24000, rate:67,
     flavor:'Bought “for gaming.” It has not seen a game. The lights make it 12% faster.',
     ups:['More RGB','Even More RGB','Custom Fan Curve Named After Your Ex','Undervolt, Overachieve','Water Cooling With Fancy Fish'] },
-  { icon:'🏚️', name:'Garage GPU Cluster', cost:130000, rate:590,
+  { icon:'🏚️', name:'Garage GPU Cluster', cost:260000, rate:590,
     flavor:'Forty cards, one extension cord, zero smoke detectors. The neighbors call it “the hum.”',
     ups:['Industrial Extension Cords','Kick Out the Car','Bribe the HOA','Vent the Heat Into the Neighbor’s Pool','Insure It Under “Home Sauna”'] },
-  { icon:'🧮', name:'Definitely-Not-a-GPU Accelerator', cost:1400000, rate:5400,
+  { icon:'🧮', name:'Definitely-Not-a-GPU Accelerator', cost:2.8e6, rate:5400,
     flavor:'It’s a GPU. But it’s in a nicer box and costs nine times as much.',
     ups:['Enterprise Support Contract','Gold-Plated PCIe','The Box Has a Logo Now','Dedicated Accelerator Whisperer','Firmware Written in Vibes'] },
-  { icon:'🗄️', name:'Server Rack (Suspiciously Warm)', cost:20000000, rate:67000,
+  { icon:'🗄️', name:'Server Rack (Suspiciously Warm)', cost:4e7, rate:67000,
     flavor:'Blinks reassuringly. Melts the drywall less reassuringly.',
     ups:['Cable Management (Aspirational)','Hot Aisle Containment','Redundant Power, Redundant Redundancy','Label the Cables (Revolutionary)','Rack-Mounted Espresso Machine'] },
-  { icon:'🏢', name:'Colo Cage at a Sketchy Data Hotel', cost:330000000, rate:940000,
+  { icon:'🏢', name:'Colo Cage at a Sketchy Data Hotel', cost:4.29e8, rate:940000,
     flavor:'Shared with a crypto miner, a pirate radio station, and something that beeps at 3 a.m.',
     ups:['Better Neighbors','Biometric Lock (It’s a Padlock)','Negotiate the Bandwidth Bill','Evict the Crypto Miner','Buy the Whole Floor'] },
-  { icon:'🏭', name:'Hyperscale Data Center', cost:5100000000, rate:13000000,
+  { icon:'🏭', name:'Hyperscale Data Center', cost:8.619e9, rate:13000000,
     flavor:'Visible from space. The town’s weather forecast now includes “partly compute.”',
     ups:['On-Site Power Plant','Buy the Town','Rename the Town “Compute City”','Dedicated Fiber to Everywhere','Tour Guides for School Trips'] },
-  { icon:'☁️', name:'“The Cloud” (Someone Else’s Computer)', cost:75000000000, rate:170000000,
+  { icon:'☁️', name:'“The Cloud” (Someone Else’s Computer)', cost:1.64775e11, rate:170000000,
     flavor:'Infinitely scalable, until the bill arrives. Then it’s infinitely expensive.',
     ups:['Reserved Instances','Spot Instances (Pray)','Multi-Region Redundancy','Read the Invoice (Nobody Has)','Negotiate Egress Fees With a Lawyer'] },
-  { icon:'🛰️', name:'Orbital Compute Constellation', cost:1000000000000, rate:2000000000,
+  { icon:'🛰️', name:'Orbital Compute Constellation', cost:2.8561e12, rate:2000000000,
     flavor:'Cooling is free in space. So is the latency, which is not a compliment.',
     ups:['Reusable Rockets','Solar Panels the Size of Kansas','Laser Downlinks','Space Debris: A Feature','Claim the Moon as a Heat Sink'] },
-  { icon:'⚛️', name:'Quantum Annealing Fridge', cost:14000000000000, rate:25000000000,
+  { icon:'⚛️', name:'Quantum Annealing Fridge', cost:5.1981e13, rate:25000000000,
     flavor:'Colder than space, louder than a jet, and in a superposition of “working” and “please reboot.”',
     ups:['Colder Fridge','Colder-er Fridge','Error Correction by Strongly Worded Memo','Observe It Less','Hire Schrödinger as QA'] },
-  { icon:'🧠', name:'Neuromorphic Brain-in-a-Jar', cost:200000000000000, rate:330000000000,
+  { icon:'🧠', name:'Neuromorphic Brain-in-a-Jar', cost:9.65362e14, rate:330000000000,
     flavor:'Thinks like a brain. Complains like a brain. Files for PTO like a brain.',
     ups:['Better Broth','Motivational Posters for the Jar','Union Negotiations','Synaptic Espresso','Give the Brain a Tiny Hat'] },
-  { icon:'🔦', name:'Optical Photonic Lattice', cost:3300000000000000, rate:5100000000000,
+  { icon:'🔦', name:'Optical Photonic Lattice', cost:2.0707e16, rate:5100000000000,
     flavor:'Computes with light. Extremely fast, extremely bright, terrible for your sleep schedule.',
     ups:['Brighter Lasers','Sunglasses for Staff','Prisms, But Fancy','Bend Light Around Deadlines','Compute at the Speed of Light (Finally Literal)'] },
-  { icon:'🧫', name:'Bio-Compute Petri Empire', cost:51000000000000000, rate:73000000000000,
+  { icon:'🧫', name:'Bio-Compute Petri Empire', cost:4.16023e17, rate:73000000000000,
     flavor:'Microbes that do matrix multiplication and gossip. Requires feeding. And boundaries.',
     ups:['Premium Petri Chow','Antibiotics Are Cheating','Teach the Microbes Calculus','Microbe Middle Management','Petri Dish IPO'] },
-  { icon:'☀️', name:'Dyson-Sphere Token Forge', cost:850000000000000000, rate:1100000000000000,
+  { icon:'☀️', name:'Dyson-Sphere Token Forge', cost:9.01382e18, rate:1100000000000000,
     flavor:'You wrapped a star in servers. Astronomers are furious. Your investors are thrilled.',
     ups:['Bigger Star','Second Star','Steal a Star From a Neighbor Galaxy','Star Subscription Service','Dim the Star for Ambience'] },
-  { icon:'⏳', name:'Retrocausal Time-Loop Cluster', cost:14000000000000000000, rate:18000000000000000,
+  { icon:'⏳', name:'Retrocausal Time-Loop Cluster', cost:1.93002e20, rate:18000000000000000,
     flavor:'Sends answers back before the prompt. Customer support is confused. So is causality.',
     ups:['Close Temporal Loopholes','Paradox Insurance','Train on Tomorrow’s Data','Undo Last Tuesday’s Outage','Bill Customers Yesterday'] },
-  { icon:'🌌', name:'Multiverse Inference Farm', cost:170000000000000000000, rate:200000000000000000,
+  { icon:'🌌', name:'Multiverse Inference Farm', cost:3.04667e21, rate:200000000000000000,
     flavor:'Outsources prompts to infinite parallel universes. In one of them, this is a good idea.',
     ups:['Interdimensional SLAs','Merge With a Universe That Finished Sooner','Parallel Universe Load Balancing','Ban the Universe Where It Became a Musical','Acquire the Multiverse'] },
-  { icon:'🪆', name:'Simulated Universe Running Your Model', cost:2100000000000000000000, rate:2300000000000000000,
+  { icon:'🪆', name:'Simulated Universe Running Your Model', cost:4.8926e22, rate:2300000000000000000,
     flavor:'A whole cosmos whose physics exist only to predict the next token. Its inhabitants call it “Tuesday.”',
     ups:['Faster Simulated Physics','Reduce Simulated Suffering (Optional)','Patch Out Simulated Labor Laws','Tell the Inhabitants They’re Doing Great','Simulation Within a Simulation'] },
-  { icon:'👁️', name:'The Omega Prior', cost:26000000000000000000000, rate:26000000000000000000,
+  { icon:'👁️', name:'The Omega Prior', cost:7.87475e23, rate:26000000000000000000,
     flavor:'The heat death of the universe, but make it a subscription tier. You are the model now.',
     ups:['Subscribe to Heat Death','Entropy? Never Heard of Her','Negotiate With Thermodynamics','Final Patch Notes','Ascend to SaaS'] },
 ];
@@ -598,7 +609,7 @@ const UPG_BY_ID = {}; UPGRADES.forEach(u => UPG_BY_ID[u.id] = u);
 const PERKS = [
   { id:'pitch', icon:'🎤', name:'Charismatic Pitch Deck', desc:'Each level: +10% global production.', base:1, growth:1.6, max:25 },
   { id:'advisor', icon:'🧓', name:'Advisors Who Advise', desc:'Each level: prompts +50% stronger.', base:1, growth:1.8, max:10 },
-  { id:'seed', icon:'🌱', name:'Seed Money', desc:'Start each run with a pile of tokens (×100 per level).', base:2, growth:2.5, max:6 },
+  { id:'seed', icon:'🌱', name:'Seed Money', desc:'Start each run with a pile of tokens: 500, then ×20 per level.', base:2, growth:2.5, max:6 },
   { id:'rollover', icon:'🔁', name:'Rollover Equity', desc:'Each level: +5% Equity from future rounds.', base:3, growth:2, max:10 },
   { id:'angel', icon:'😇', name:'Angel Network', desc:'Each level: random events appear 15% more often.', base:2, growth:2, max:5 },
   { id:'night', icon:'🌃', name:'Offshore Night Shift', desc:'Each level: +5% offline efficiency (max 100%).', base:2, growth:2, max:10 },
@@ -606,7 +617,9 @@ const PERKS = [
   { id:'hustle', icon:'⚡', name:'Founder Mode', desc:'Hype fills twice as fast. Sleep is for Series B.', base:4, growth:1, max:1 },
   { id:'autoprompt', icon:'🖱️', name:'Auto-Prompter Intern', desc:'Automatically prompts once per second. Unpaid, obviously.', base:8, growth:1, max:1 },
 ];
-const perkCost = (p, lvl) => Math.ceil(p.base * Math.pow(p.growth, lvl));
+// v0.2: Board Perks get more expensive with every funding round raised (×1.3 per round).
+const perkInflation = () => Math.pow(1.3, S.prestiges);
+const perkCost = (p, lvl) => Math.ceil(p.base * Math.pow(p.growth, lvl) * perkInflation());
 
 /* ---------------- achievements ---------------- */
 const ACH = [];
@@ -706,11 +719,12 @@ const QUOTES = [
 
 /* ---------------- state ---------------- */
 function freshRun() {
-  return { tokens: 0, runTotal: 0, gens: GENS.map(() => 0), upgrades: {}, hype: 0, ctx: 0 };
+  return { tokens: 0, runTotal: 0, gens: GENS.map(() => 0), upgrades: {}, hype: 0, ctx: 0, ctxHold: 0, ctxAnnounced: false };
 }
 function freshState() {
   return Object.assign(freshRun(), {
-    v: 1,
+    v: 2,
+    bestTier: 0,
     totalAll: 0,
     equity: 0, equityTotal: 0, prestiges: 0,
     perks: {}, ach: {},
@@ -741,7 +755,7 @@ function recompute() {
       else if (e.type === 'synergy') d.genMult[e.to] *= 1 + S.gens[e.from] * e.per;
     }
   }
-  d.equityMult = 1 + 0.02 * S.equityTotal;
+  d.equityMult = equityMultOf(S.equityTotal);
   d.global *= d.equityMult;
   d.global *= 1 + 0.10 * perk('pitch');
   d.clickMult *= 1 + 0.5 * perk('advisor');
@@ -769,12 +783,14 @@ function recompute() {
 /* ---------------- costs ---------------- */
 function genCost(t, qty) {
   const b = GENS[t].cost * D.discount;
-  return b * Math.pow(GROWTH, S.gens[t]) * (Math.pow(GROWTH, qty) - 1) / (GROWTH - 1);
+  const g = growthOf(t);
+  return b * Math.pow(g, S.gens[t]) * (Math.pow(g, qty) - 1) / (g - 1);
 }
 function genMax(t) {
-  const b = GENS[t].cost * D.discount * Math.pow(GROWTH, S.gens[t]);
+  const g = growthOf(t);
+  const b = GENS[t].cost * D.discount * Math.pow(g, S.gens[t]);
   if (S.tokens < b) return 0;
-  return Math.max(0, Math.floor(Math.log(1 + S.tokens * (GROWTH - 1) / b) / Math.log(GROWTH) + 1e-9));
+  return Math.max(0, Math.floor(Math.log(1 + S.tokens * (g - 1) / b) / Math.log(g) + 1e-9));
 }
 function buyPlan(t) {
   const mode = S.settings.buyMode;
@@ -783,12 +799,26 @@ function buyPlan(t) {
 }
 
 /* ---------------- unlocks ---------------- */
-function genVisible(t) {
+// v0.2 investor gates: tier index -> funding rounds required before investors let you build it.
+const TIER_GATE = [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8];
+const tierGate = t => TIER_GATE[t] || 0;
+const tierGated = t => S.prestiges < tierGate(t);
+const roundsWord = n => n + ' funding round' + (n === 1 ? '' : 's');
+
+function genRevealed(t) { // progress reveal, ignoring investor gates
   if (t === 0) return true;
   if (S.gens[t] > 0) return true;
-  return S.runTotal >= GENS[t].cost * 0.2 || S.gens[t - 1] > 0;
+  const prevSeen = (S.gens[t - 1] > 0) || (S.bestTier || 0) >= t - 1;
+  return S.runTotal >= GENS[t].cost * 0.2 || prevSeen;
 }
-function genTeaser(t) { return t > 0 && !genVisible(t) && genVisible(t - 1); }
+function genVisible(t) {
+  if (tierGated(t)) return false;
+  return genRevealed(t);
+}
+function genGateShown(t) { // gated tier displayed as a locked card with its requirement
+  return tierGated(t) && genRevealed(t);
+}
+function genTeaser(t) { return t > 0 && !genVisible(t) && !genGateShown(t) && (genVisible(t - 1) || genGateShown(t - 1)); }
 function upgVisible(u) {
   if (S.upgrades[u.id]) return true;
   if (u.req()) return true;
@@ -809,7 +839,14 @@ function prompt(x, y, auto) {
   if (!buffActive('viral')) S.hype = clamp(S.hype + hypeGain, 0, 100);
   const before = S.ctx;
   S.ctx = clamp(S.ctx + (auto ? 1.5 : 5), 0, 100);
-  if (before < 100 && S.ctx >= 100) { S.stats.ctxFull = 1; if (!auto) toast('🧠 Context window full!', 'Production +' + Math.round(D.ctxBonus * 100) + '% while you keep it full.', ''); }
+  if (S.ctx >= 100) {
+    S.ctxHold = CTX_HOLD; // stays full for a moment; prompting while full keeps it topped up
+    if (before < 100 && !S.ctxAnnounced) {
+      S.ctxAnnounced = true;
+      S.stats.ctxFull = 1;
+      if (!auto) toast('🧠 Context window full!', 'Production +' + Math.round(D.ctxBonus * 100) + '% while you keep it full.', '');
+    } else S.stats.ctxFull = 1;
+  }
   if (!auto) {
     clickFx(x, y, amt, crit);
     sfx(crit ? 'crit' : 'click');
@@ -822,6 +859,7 @@ function prompt(x, y, auto) {
 }
 
 function buyGen(t) {
+  if (!genVisible(t)) { sfx('deny'); return false; }
   recompute();
   const plan = buyPlan(t);
   const n = S.settings.buyMode === 'max' ? plan.affordN : plan.n;
@@ -830,6 +868,7 @@ function buyGen(t) {
   if (S.tokens < c - 1e-9) { sfx('deny'); return false; }
   S.tokens = Math.max(0, S.tokens - c);
   S.gens[t] += n;
+  S.bestTier = Math.max(S.bestTier || 0, t);
   S.stats.bought += n;
   sfx('buy');
   const el = $('.gen[data-t="' + t + '"]');
@@ -871,14 +910,18 @@ function buyPerk(id) {
 
 /* ---------------- prestige ---------------- */
 const PRES_DIV = 1e9;
-function equityPotential() { return Math.floor(Math.cbrt(S.totalAll / PRES_DIV) + 1e-9); }
+const PRES_EXP = 0.25; // v0.2: slower than cube root, so Equity stays scarce and precious
+function equityPotential() { return Math.floor(Math.pow(S.totalAll / PRES_DIV, PRES_EXP) + 1e-9); }
+// v0.2: Equity bonus has diminishing returns: +10% for the first, tapering toward +2% each.
+function equityBonusPct(e) { return e <= 0 ? 0 : 60 * Math.log10(1 + e); }
+function equityMultOf(e) { return 1 + equityBonusPct(e) / 100; }
 function equityGain() {
   const raw = equityPotential() - S.equityTotal;
   if (raw <= 0) return 0;
   return Math.max(1, Math.floor(raw * (1 + 0.05 * perk('rollover'))));
 }
-function nextEquityAt() { const p = equityPotential() + 1; return p * p * p * PRES_DIV; }
-function seedMoney() { const l = perk('seed'); return l ? 1000 * Math.pow(100, l - 1) : 0; }
+function nextEquityAt() { const p = equityPotential() + 1; return Math.pow(p, 1 / PRES_EXP) * PRES_DIV; }
+function seedMoney() { const l = perk('seed'); return l ? 500 * Math.pow(20, l - 1) : 0; }
 function doPrestige() {
   const g = equityGain();
   if (g <= 0) return false;
@@ -1017,7 +1060,12 @@ function simulate(dt) {
     const decay = 1.6 * (has('hype1') ? 0.8 : 1) * (has('hype2') ? 0.8 : 1);
     S.hype = Math.max(0, S.hype - decay * dt);
   }
-  S.ctx = Math.max(0, S.ctx - 3.5 * dt);
+  if (S.ctx >= 100 && S.ctxHold > 0) {
+    S.ctxHold = Math.max(0, S.ctxHold - dt); // full context holds before it starts to drain
+  } else {
+    S.ctx = Math.max(0, S.ctx - 3.5 * dt);
+  }
+  if (S.ctxAnnounced && S.ctx < CTX_RENOTIFY_BELOW) S.ctxAnnounced = false;
   if (perk('autoprompt')) {
     autoPromptAcc += dt;
     while (autoPromptAcc >= 1) { autoPromptAcc -= 1; prompt(0, 0, true); }
@@ -1053,6 +1101,20 @@ function migrate(data) {
   st.buffs = Array.isArray(data.buffs) ? data.buffs.filter(b => b && b.left > 0) : [];
   for (const k of ['tokens', 'runTotal', 'totalAll', 'equity', 'equityTotal', 'hype', 'ctx', 'prestiges']) if (!isFinite(st[k]) || st[k] < 0) st[k] = 0;
   if (!isFinite(st.eventTimer) || st.eventTimer <= 0) st.eventTimer = 45;
+  if (!isFinite(st.bestTier) || st.bestTier < 0) st.bestTier = 0;
+  st.gens.forEach((n, t) => { if (n > 0 && t > st.bestTier) st.bestTier = t; });
+  if (!isFinite(st.ctxHold) || st.ctxHold < 0) st.ctxHold = 0;
+  st.ctxAnnounced = !!st.ctxAnnounced || st.ctx >= 100;
+  if (!(Number(data.v) >= 2)) {
+    // v0.1 -> v0.2: the economy was redesigned (investor gates, Equity curve, perk prices),
+    // so old progress can't be carried over fairly. Keep settings + lifetime click stats, start fresh.
+    const fresh = freshState();
+    fresh.settings = st.settings;
+    fresh.stats.clicks = st.stats.clicks || 0;
+    fresh.migratedFromV1 = true;
+    return fresh;
+  }
+  st.v = 2;
   return st;
 }
 function load() {
@@ -1261,7 +1323,10 @@ function openSettings() {
       m.querySelector('#setSaveNow').addEventListener('click', () => { save(false); m.querySelector('#setExport').value = exportSave(); });
       m.querySelector('#setDoImport').addEventListener('click', () => {
         const v = m.querySelector('#setImport').value;
-        if (importSave(v)) { toast('📥 Imported', 'Save loaded.', ''); m.remove(); }
+        if (importSave(v)) {
+          toast('📥 Imported', 'Save loaded.', ''); m.remove();
+          if (S.migratedFromV1) { delete S.migratedFromV1; save(true); showV2ResetNotice(); }
+        }
         else toast('⚠️ Import failed', 'That doesn’t look like a Token Tycoon save.', 'bad');
       });
       m.querySelector('#setReset').addEventListener('click', (e) => {
@@ -1277,7 +1342,7 @@ function confirmPrestige() {
   if (g <= 0) return;
   showModal({
     title: '💼 Raise a Funding Round?',
-    html: '<p>You will receive <b style="color:var(--gold)">' + fmt(g) + ' Equity</b>. Each Equity gives +2% global production, forever.</p>' +
+    html: '<p>You will receive <b style="color:var(--gold)">' + fmt(g) + ' Equity</b>. Equity boosts global production forever (with diminishing returns per Equity), and funding rounds unlock later infrastructure tiers.</p>' +
       '<p>You will lose: tokens, generators, hype' + (perk('golden') ? ', and 90% of your upgrades (Golden Parachute keeps 10%)' : ', and upgrades') + '.</p>' +
       '<p>You keep: Equity, Board Perks, achievements, and lifetime stats.</p>' +
       (seedMoney() ? '<p>Seed Money gives you <b>' + fmt(seedMoney()) + '</b> tokens to start.</p>' : ''),
@@ -1295,19 +1360,33 @@ function buildStore() {
     el.className = 'gen';
     el.dataset.t = t;
     el.innerHTML = '<div class="ico"></div><div class="info"><div class="nm"><span class="n"></span><span class="tier">Tier ' + (t + 1) + '</span></div><div class="fl"></div><div class="pr"></div></div><div class="right"><div class="cost"></div><div class="qty"></div></div><div class="owned"></div><div class="mile"></div>';
-    el.addEventListener('click', () => { if (genVisible(t)) buyGen(t); });
+    el.addEventListener('click', () => { if (genVisible(t)) buyGen(t); else if (genGateShown(t)) { sfx('deny'); toast('🔒 ' + GENS[t].name, 'Requires ' + roundsWord(tierGate(t)) + '. Raise a Funding Round on the Funding tab.', 'bad'); } });
     el.addEventListener('pointerenter', () => showTip(el, () => genTip(t)));
     el.addEventListener('pointerleave', hideTip);
     root.appendChild(el);
     return el;
   });
 }
+function g0name(t) { return GENS[t].name; }
 function renderStore() {
   GENS.forEach((g, t) => {
     const el = storeEls[t];
-    const vis = genVisible(t), teas = genTeaser(t);
-    if (!vis && !teas) { el.classList.add('hidden'); return; }
+    const vis = genVisible(t), teas = genTeaser(t), gated = genGateShown(t);
+    if (!vis && !teas && !gated) { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
+    el.classList.toggle('gated', gated);
+    if (gated) {
+      el.classList.add('locked'); el.classList.remove('afford', 'fresh');
+      el.querySelector('.ico').textContent = '💼';
+      el.querySelector('.n').textContent = g0name(t);
+      el.querySelector('.fl').textContent = 'Investors won’t fund this until you’ve raised ' + roundsWord(tierGate(t)) + '. You have raised ' + S.prestiges + '.';
+      el.querySelector('.pr').innerHTML = '<span class="gate">🔒 Unlocks after ' + roundsWord(tierGate(t)) + '</span>';
+      el.querySelector('.cost').textContent = '🔒';
+      el.querySelector('.qty').textContent = '';
+      el.querySelector('.owned').textContent = '';
+      el.querySelector('.mile').style.width = '0';
+      return;
+    }
     if (!vis) {
       el.classList.add('locked'); el.classList.remove('afford', 'fresh');
       el.querySelector('.ico').textContent = '❓';
@@ -1344,6 +1423,7 @@ function renderStore() {
   });
 }
 function genTip(t) {
+  if (genGateShown(t)) return '<b>💼 ' + GENS[t].name + '</b><div class="d">' + GENS[t].flavor + '</div><div class="f">🔒 Investors require ' + roundsWord(tierGate(t)) + ' before funding this. Raise rounds on the Funding tab.</div>';
   if (!genVisible(t)) return '<b>???</b><div class="d">Keep scaling to reveal this tier.</div>';
   const g = GENS[t];
   const plan = buyPlan(t);
@@ -1454,14 +1534,17 @@ function renderPrestige() {
   const g = equityGain();
   $('#eqHeld').textContent = fmt(S.equity);
   $('#miniEquity').textContent = fmt(S.equity);
-  $('#eqBonusNote').textContent = 'Equity earned ever: ' + fmt(S.equityTotal) + ' → +' + fmt(S.equityTotal * 2) + '% global production.';
+  $('#eqBonusNote').textContent = 'Equity earned ever: ' + fmt(S.equityTotal) + ' → +' + fmt(equityBonusPct(S.equityTotal)) + '% global production (diminishing per Equity).';
   $('#presGainNote').innerHTML = g > 0
     ? 'Raising now grants <b style="color:var(--gold)">' + fmt(g) + ' Equity</b>. Funding rounds unlocked!'
     : 'Next Equity at <b>' + fmt(nextEquityAt()) + '</b> all-time tokens (you have ' + fmt(S.totalAll) + ').';
   const pb = $('#prestigeBtn');
   pb.disabled = g <= 0;
   pb.textContent = g > 0 ? '💼 Raise Funding Round (+' + fmt(g) + ' Equity)' : '🔒 Need more tokens to impress investors';
-  $('#presFormula').textContent = 'Equity is based on all-time tokens: ∛(all-time ÷ 1 billion). Rounds raised: ' + S.prestiges + '.';
+  const nextGate = TIER_GATE.findIndex(g => g > S.prestiges);
+  $('#presFormula').textContent = 'Equity is based on all-time tokens: (all-time ÷ 1 billion) ^ 0.25. Rounds raised: ' + S.prestiges + '.' +
+    (nextGate >= 0 ? ' Next investor gate: ' + GENS[nextGate].name + ' unlocks at ' + roundsWord(TIER_GATE[nextGate]) + '.' : ' All tiers unlocked. Now chase the Omega.') +
+    ' Board Perk prices rise ×1.3 per round (currently ×' + perkInflation().toFixed(1) + ').';
   for (const id of ['#presBadge', '#mPresBadge']) $(id).classList.toggle('hidden', g <= 0);
   PERKS.forEach(p => {
     const el = $('#perkGrid .pup[data-id="' + p.id + '"]');
@@ -1500,7 +1583,22 @@ function renderStats() {
   $('#statsTable').innerHTML = rows.map(r => '<span>' + r[0] + '</span><span>' + r[1] + '</span>').join('');
 }
 
+function goalText() {
+  let next = -1;
+  for (let t = 0; t < GENS.length; t++) if (S.gens[t] === 0) { next = t; break; }
+  const g = equityGain();
+  if (next === -1) return '👁️ You own The Omega Prior. Now make it absurd: upgrades, achievements, and Equity await.';
+  if (tierGated(next)) {
+    return '🎯 Next: ' + GENS[next].name + ' unlocks after ' + roundsWord(tierGate(next)) + ' (raised: ' + S.prestiges + ').' +
+      (g > 0 ? ' You can raise a round now for +' + fmt(g) + ' Equity!' : ' Next Equity at ' + fmt(nextEquityAt()) + ' all-time tokens.');
+  }
+  if (g > 0 && S.prestiges === 0) return '💼 You can raise your first Funding Round for +' + fmt(g) + ' Equity. Investors unlock bigger toys.';
+  return '🎯 Next: ' + GENS[next].icon + ' ' + GENS[next].name + (g > 0 ? ' · Funding Round available: +' + fmt(g) + ' Equity' : '');
+}
 function renderLeft() {
+  const gt = goalText();
+  const gl = $('#goalLine');
+  if (gl.textContent !== gt) gl.textContent = gt;
   $('#tokens').textContent = fmt(S.tokens);
   $('#tpsVal').textContent = fmt(D.tps);
   $('#clickVal').textContent = fmt(D.click);
@@ -1692,6 +1790,10 @@ window.__tt = {
   save: () => save(true), load, exportSave, importSave, hardReset, applyOffline,
   fmt,
   setBuyMode(m) { S.settings.buyMode = m; renderAll(true); },
+  tierGates: () => TIER_GATE.slice(),
+  tierGatedAt: (t) => tierGated(t),
+  perksList: () => PERKS.map(p => ({ id: p.id, max: p.max })),
+  perkCostOf: (id) => { const p = PERKS.find(p => p.id === id); return perkCost(p, perk(id)); },
   recompute,
   // greedy autoplayer: buys the cheapest affordable upgrade, else the generator with best rate/cost
   autoStep() {
@@ -1724,8 +1826,22 @@ function boot() {
   renderAll(true);
   setMobileView('prompt');
   if (!loaded) setTimeout(() => toast('👋 Welcome to Token Tycoon', 'Click the prompt button (or press Space) to generate tokens.', ''), 600);
+  if (S.migratedFromV1) {
+    delete S.migratedFromV1;
+    showV2ResetNotice();
+    save(true);
+  }
   lastT = performance.now();
   requestAnimationFrame(frame);
+}
+function showV2ResetNotice() {
+  showModal({
+      title: '📈 Welcome to Token Tycoon v0.2',
+      html: '<p>The economy has been rebuilt so that Funding Rounds and Equity matter: investors now gate later infrastructure tiers, later tiers get more expensive faster, and Equity scales more slowly.</p>' +
+        '<p>Because the old v0.1 numbers don’t translate fairly, <b>your v0.1 progress was reset</b>. Your sound and buy-mode settings were kept.</p>' +
+        '<p style="font-size:12.5px">Sorry! The board calls it a “strategic recapitalization.”</p>',
+      buttons: [{ label: 'Start fresh', cls: 'primary' }],
+  });
 }
 boot();
 </script>
