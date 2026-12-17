@@ -33,3 +33,8 @@ Works on phones and tablets with a touch-friendly tab layout.
 
 - `index.html`: the whole game (HTML, CSS and JS in one file)
 - `README.md`: this file
+- `LICENSE`: MIT License
+
+## License
+
+MIT — see the [LICENSE](LICENSE) file.
